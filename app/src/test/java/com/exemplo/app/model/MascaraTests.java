@@ -99,7 +99,8 @@ class MascaraTests {
             "\"credentials\": {\"nome\": \"ana\"}", "credentials: {\n  \"nome\": \"ana\"\n}", "token.github=\nmvn test",
             "\"token\"=\nmvn test", "token.txt:12-14", "npm_config_strict_ssl=false",
             "curl x && sudo docker run -u 1000:1000 imagem", "keyJson.a.b",
-            "src/Token.java:[12,5] erro", "src/token.test.ts:12:5: erro", "curl x -u"})
+            "src/Token.java:[12,5] erro", "src/token.test.ts:12:5: erro", "curl x -u",
+            "docker run -v $(pwd):/app imagem", "docker run -v \"$(pwd):/app\" imagem", "docker run -v \"$(pwd)\":/app imagem"})
     void textoComumNaoMuda(String texto) {
         assertThat(esconde(texto)).isEqualTo(texto);
         assertThat(esconde("token: abc123 e segue a frase")).isEqualTo("token: [OCULTO] e segue a frase");

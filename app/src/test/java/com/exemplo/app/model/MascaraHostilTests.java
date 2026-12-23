@@ -109,6 +109,19 @@ class MascaraHostilTests {
         confereEmParalelo(casos);
     }
 
+    /**
+     * Um comando entre aspas, com valores que têm aspas e valores que não têm: o fim das aspas de fora não pode ser procurado de
+     * novo a cada um. O texto é menor que os outros só para a falha não demorar: a 4 MB, levaria mais de uma hora.
+     */
+    @Test
+    void mascaraAguentaValoresComESemAspasDentroDeUmComando() {
+        List<Caso> casos = new ArrayList<>();
+        for (String pedaco : List.of("pwd=\"x\" pwd=x ", "--pwd \"x\" --pwd x ", "pwd: \"x\", pwd: x, ", "-u \"a:b\" -u a:b ")) {
+            casos.add(new Caso("sh -c 'curl " + pedaco, () -> "sh -c 'curl " + pedaco.repeat(QUATRO_MB / 16 / pedaco.length()) + "'"));
+        }
+        confereEmParalelo(casos);
+    }
+
     private record Caso(String nome, Supplier<String> texto) {}
 
     private static void confereEmParalelo(List<Caso> casos) {

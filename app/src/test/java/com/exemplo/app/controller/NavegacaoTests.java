@@ -107,6 +107,16 @@ class NavegacaoTests extends TesteDoDiario {
     }
 
     @Test
+    void asDatasDasPontasEOBissextoSaoDiasComoOsOutros() throws Exception {
+        comandoEm("2026-12-10");
+
+        assertThat(botoes("0000-01-01")).containsExactly("Dia seguinte /?dia=2026-12-10");
+        assertThat(botoes("2024-02-29")).containsExactly("Dia seguinte /?dia=2026-12-10");
+        assertThat(botoes("9999-12-31")).containsExactly("Dia anterior /?dia=2026-12-10");
+        assertThat(dia("9999-12-31").texto()).contains(VAZIO);
+    }
+
+    @Test
     void osVizinhosSeguemOFusoDoComputador() throws Exception {
         relogio.marca(Instant.parse("2026-12-23T18:00:00Z"), ZoneId.of("America/Sao_Paulo"));
         linhas.add(uso("s1", LOJA, "2026-12-10T02:59:59.999Z", "toolu_1", "Bash", "command", "ls"));
