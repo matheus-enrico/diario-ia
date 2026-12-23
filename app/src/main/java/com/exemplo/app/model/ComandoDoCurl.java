@@ -14,6 +14,9 @@ final class ComandoDoCurl {
     /** Como se escreve no terminal uma aspa simples dentro de aspas simples. */
     private static final String ESCAPADA = "'\\''";
 
+    /** Em "2>&1" e "&> a", o "&" não separa comandos. Colado dos dois lados, pode ser de um endereço sem aspas. */
+    private static final Pattern SEPARADOR = Pattern.compile("[;\\n]|(?<!>)\\||&&|(?<=&)&|(?<=\\s)&(?!>)|(?<!>)&(?=\\s)");
+
     private final String texto;
     private final boolean aspasSimples;
     private final boolean tudoFecha;
@@ -67,47 +70,54 @@ final class ComandoDoCurl {
         while (posicao < Math.min(fim, texto.length())) {
             char letra = texto.charAt(posicao);
             confereQuebra(letra);
-            char dentroDe = abertos.isEmpty() ? '\n' : abertos.charAt(abertos.length() - 1);
-            if (dentroDe == '\'' || dentroDe == '"') {
-                entreAspas(letra, dentroDe);
-            } else {
-                solta(letra, dentroDe);
+            if (separa(letra)) {
+                separador(letra);
+            } else if (!pulaEscapada(letra)) {
+                abreOuFecha(letra, emVolta());
             }
             posicao++;
         }
         return this;
     }
 
-    private void entreAspas(char letra, char aspas) {
-        if (letra == '\\' && aspas == '"') {
-            posicao++;
-            contaAspas(letra(posicao));
-        } else if (texto.startsWith(ESCAPADA, posicao) && aspas == '\'') {
-            contaAspas(letra);
-            posicao += ESCAPADA.length() - 1;
-        } else if (letra == aspas) {
+    /** O que está aberto mais perto dali, ou uma quebra de linha. */
+    private char emVolta() {
+        return abertos.isEmpty() ? '\n' : abertos.charAt(abertos.length() - 1);
+    }
+
+    private boolean entreAspas() {
+        return emVolta() == '\'' || emVolta() == '"';
+    }
+
+    /** Entre aspas simples, a barra é uma letra comum. */
+    private boolean pulaEscapada(char letra) {
+        boolean simples = emVolta() == '\'';
+        if (simples ? !texto.startsWith(ESCAPADA, posicao) : letra != '\\') {
+            return false;
+        }
+        contaAspas(simples ? letra : letra(posicao + 1));
+        posicao += simples ? ESCAPADA.length() - 1 : letra(posicao + 1) == '\r' ? 2 : 1;
+        return true;
+    }
+
+    private void abreOuFecha(char letra, char emVolta) {
+        if (letra == (emVolta == '(' ? ')' : emVolta) && !abertos.isEmpty()) {
             fecha();
-        } else if (aspas == '"' && (letra == '`' || letra == '(' && letra(posicao - 1) == '$')) {
+        } else if (abre(letra, emVolta)) {
+            apostrofo |= APOSTROFO.matcher(texto).region(posicao, texto.length()).useTransparentBounds(true).lookingAt();
             abertos.append(letra);
-        } else if (Aspas.aspas(letra)) {
+        } else {
             contaAspas(letra);
-        } else if (separa(letra)) {
-            separador(letra);
         }
     }
 
-    private void solta(char letra, char dentroDe) {
-        if (letra == '\\') {
-            posicao += letra(posicao + 1) == '\r' ? 2 : 1;
-            contaAspas(letra(posicao));
-        } else if (letra == '`' && dentroDe == '`' || letra == ')' && dentroDe == '(') {
-            fecha();
-        } else if (Aspas.aspas(letra) || letra == '(') {
-            apostrofo |= letra == '\'' && APOSTROFO.matcher(texto).region(posicao, texto.length()).useTransparentBounds(true).lookingAt();
-            abertos.append(letra);
-        } else if (separa(letra)) {
-            separador(letra);
-        }
+    /** Entre aspas duplas, o terminal só entende {@code $(} e a crase. Entre simples, nada. */
+    private boolean abre(char letra, char emVolta) {
+        return switch (emVolta) {
+            case '\'' -> false;
+            case '"' -> letra == '`' || letra == '(' && letra(posicao - 1) == '$';
+            default -> letra == '(' || Aspas.aspas(letra);
+        };
     }
 
     /** As que o terminal não abre ali, mas que podem ser de um comando dentro de outro. */
@@ -117,7 +127,7 @@ final class ComandoDoCurl {
 
     /** Fechar as aspas de {@code "curl"} não encerra o comando: em {@code ["curl", "-u", "x"]}, ele segue. */
     private void fecha() {
-        boolean acaba = abertos.charAt(abertos.length() - 1) == '(' && certo();
+        boolean acaba = emVolta() == '(' && certo();
         abertos.setLength(abertos.length() - 1);
         if (abertos.length() < nivel) {
             nivel = acaba ? NENHUM : abertos.length();
@@ -157,21 +167,12 @@ final class ComandoDoCurl {
 
     /** Se dá para confiar no que está aberto ali. Dentro de aspas, só se não houver outras no texto, nem parênteses. */
     private boolean certo() {
-        boolean entreAspas = !abertos.isEmpty() && "\"'".indexOf(abertos.charAt(abertos.length() - 1)) >= 0;
-        return entreAspas ? aspasSimples : tudoFecha && aspasDepoisDoCurl == 0;
+        return entreAspas() ? aspasSimples : tudoFecha && aspasDepoisDoCurl == 0;
     }
 
-    /** Em "2>&1" e "&> a", o "&" não separa comandos. Colado dos dois lados, pode ser de um endereço sem aspas. */
     private boolean separa(char letra) {
-        char antes = letra(posicao - 1);
-        char depois = letra(posicao + 1);
-        boolean solto = Character.isWhitespace(antes) || Character.isWhitespace(depois);
-        return switch (letra) {
-            case ';', '\n' -> true;
-            case '|' -> antes != '>';
-            case '&' -> antes == '&' || depois == '&' || solto && antes != '>' && depois != '>';
-            default -> false;
-        };
+        return ";\n|&".indexOf(letra) >= 0
+                && SEPARADOR.matcher(texto).region(posicao, texto.length()).useTransparentBounds(true).lookingAt();
     }
 
     private char letra(int i) {

@@ -39,6 +39,9 @@ final class Declaracao {
 
     /** O que vem depois do valor mostra que ele era o tipo, ou só o primeiro de vários. */
     boolean continua(int sinal, Faixa lido) {
+        if (lido.vazia() || lido.equals(Faixa.TUDO)) {
+            return false;
+        }
         return valor.comeca(OUTRO_VALOR, lido.fim())
                 || (valor.letra(sinal - 1) == ':' ? atribui(lido.fim()) : valor.comeca(MAIS_UM, lido.fim()));
     }

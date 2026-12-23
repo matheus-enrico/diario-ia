@@ -79,8 +79,7 @@ final class Nomes {
             return Faixa.TUDO;
         }
         if (sinal < 0) {
-            boolean opcao = valor.letra(palavra) == '-';
-            return !opcao && declaracao.semSinal(nome.end()) ? Faixa.TUDO : depoisDaOpcao(palavra, nome.end());
+            return semSinal(palavra, nome.end());
         }
         int inicio = inicio(palavra, sinal);
         if (inicio < 0) {
@@ -90,7 +89,7 @@ final class Nomes {
             return objeto(inicio);
         }
         Faixa segredo = credencial ? semEsquema(palavra, inicio) : valor.le(palavra, inicio);
-        return !segredo.vazia() && !segredo.equals(Faixa.TUDO) && declaracao.continua(sinal, segredo) ? Faixa.TUDO : segredo;
+        return declaracao.continua(sinal, segredo) ? Faixa.TUDO : segredo;
     }
 
     private int comecoDaPalavra(int inicio) {
@@ -112,10 +111,14 @@ final class Nomes {
         int embaixo = valor.fim(LINHAS, depois);
         int aoLado = valor.fim(ESPACOS, depois);
         boolean outraLinha = embaixo > aoLado && embaixo < texto.length();
-        if (outraLinha && Aspas.aspas(valor.letra(embaixo)) && (!doisPontos || nomeEntreAspas(sinal) || valor.fechaAspas(embaixo))) {
+        if (outraLinha && Aspas.aspas(valor.letra(embaixo)) && (!doisPontos || daParaLer(sinal, embaixo))) {
             return embaixo;
         }
         return doisPontos && (outraLinha || valor.comeca(YAML, depois)) ? -1 : aoLado;
+    }
+
+    private boolean daParaLer(int sinal, int aspas) {
+        return nomeEntreAspas(sinal) || valor.fechaAspas(aspas);
     }
 
     /** Uma letra só pode ser outra coisa, como em {@code ls token:* x}: só é marcação se também estiver antes do nome. */
@@ -152,9 +155,12 @@ final class Nomes {
         return Marcas.temComprido(texto, new Faixa(desde, objetoAte)) ? Faixa.TUDO : Faixa.nada(inicio);
     }
 
-    /** O valor em "--password x". */
-    private Faixa depoisDaOpcao(int palavra, int fim) {
-        if (valor.letra(palavra) != '-' || OPCAO_SEM_SEGREDO.matcher(texto).region(palavra, fim).find()) {
+    /** O valor em "--password x", ou o de uma declaração. */
+    private Faixa semSinal(int palavra, int fim) {
+        if (valor.letra(palavra) != '-') {
+            return declaracao.semSinal(fim) ? Faixa.TUDO : Faixa.nada(fim);
+        }
+        if (OPCAO_SEM_SEGREDO.matcher(texto).region(palavra, fim).find()) {
             return Faixa.nada(fim);
         }
         int inicio = argumento.seguinte(palavra, fim);
