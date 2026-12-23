@@ -68,6 +68,12 @@ Escolhas dentro da regra:
 - O `-u` só é do curl até o comando dele acabar, em `&&`, `||`, `;`, `|`, `&` ou quebra de linha, fora de aspas e de parênteses. Um `&` colado dos dois lados não conta, porque pode ser de um endereço sem aspas (`?a=1&b=2`), nem a quebra de linha antes de um traço, que é opção ou item de lista.
 - `Authorization` só é garantido com `Bearer` e `Basic`, como o SPEC pede. Em outros esquemas pode sumir só a primeira palavra.
 
+Limites conhecidos, para o README (#19). Ficam à vista, porque a 4.3 só lista nome com `=` ou `:` e opções de comando:
+- `aws configure set aws_secret_access_key x`, `npm config set ..._authToken x`, `gh secret set NOME --body x`, `sshpass -p x`, `redis-cli -a x`, `ALTER USER ... PASSWORD 'x'`, `<password>x</password>`, `#define TOKEN "x"` e `token <- "x"`.
+- Um texto colado em duas linhas (`"a" \` e, embaixo, `"b"`).
+
+Somem sem ter segredo, pela regra do dono de nome sensível junto de lista ou YAML, ou por seguirem a letra da 4.3: `const [token, setToken] = useState("")`, `secretKeyRef:` com `name:` embaixo, `awk '/token:/ ...'` e `rg 'Authorization: Bearer'`. Um `git -c credential.helper= push` perde o `push`. Em HCL, `default = "x"` some se o nome da variável é sensível.
+
 ### O esquema inicial do banco muda no próprio `001.sql` até a primeira entrega (#7)
 Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquema inicial. Escolha: mudar o inicial. Motivo: nenhuma versão foi entregue, então não há banco de ninguém para converter. Depois da entrega, toda mudança tem de migrar. Fácil de desfazer: sim.
 
