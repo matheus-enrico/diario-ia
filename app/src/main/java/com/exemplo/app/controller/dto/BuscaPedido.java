@@ -16,6 +16,23 @@ public record BuscaPedido(String texto, String projeto, String de, String ate, S
         return endereco("/busca", numero == 1 ? null : String.valueOf(numero)).toUriString();
     }
 
+    /** O endereço desta busca, para voltar a ela. */
+    String volta() {
+        return endereco("/busca", pagina).toUriString();
+    }
+
+    /** O endereço de uma conversa, aberto na mensagem dada, que leva junto esta busca. */
+    String conversa(ConversaPedido pedido, String abertaEm) {
+        UriComponentsBuilder endereco = endereco("/conversa", pagina);
+        poe(endereco, "sessao", pedido.sessao());
+        poe(endereco, "mensagem", pedido.mensagem());
+        if (pedido.antes() != ConversaPedido.DE_CADA_VEZ || pedido.depois() != ConversaPedido.DE_CADA_VEZ) {
+            poe(endereco, "antes", String.valueOf(pedido.antes()));
+            poe(endereco, "depois", String.valueOf(pedido.depois()));
+        }
+        return endereco.fragment(ConversaResposta.ancora(abertaEm)).toUriString();
+    }
+
     /** Um endereço que leva junto o que foi digitado. */
     private UriComponentsBuilder endereco(String caminho, String numero) {
         UriComponentsBuilder endereco = UriComponentsBuilder.fromPath(caminho).encode();

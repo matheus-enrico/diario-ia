@@ -42,6 +42,13 @@ public class ProjetoRepository {
                 .query(ProjetoRepository::projeto).list();
     }
 
+    public Projeto daSessao(String codigo) {
+        return banco.sql("""
+                SELECT projeto.id, projeto.pasta FROM sessao JOIN projeto ON projeto.id = sessao.projeto
+                WHERE sessao.codigo = :codigo
+                """).param("codigo", codigo).query(ProjetoRepository::projeto).single();
+    }
+
     /** Os que são de alguma sessão, em ordem alfabética do caminho. */
     public List<Projeto> todos() {
         return banco.sql("SELECT id, pasta FROM projeto WHERE id IN (SELECT projeto FROM sessao) ORDER BY pasta, chave")

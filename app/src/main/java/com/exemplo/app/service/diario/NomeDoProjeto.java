@@ -22,7 +22,7 @@ public record NomeDoProjeto(String nome, String caminho) {
         return nomes;
     }
 
-    static NomeDoProjeto de(Projeto projeto) {
+    public static NomeDoProjeto de(Projeto projeto) {
         String pasta = projeto.pasta();
         if (pasta.isEmpty()) {
             return new NomeDoProjeto("pasta desconhecida", null);

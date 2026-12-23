@@ -128,7 +128,7 @@ public abstract class TesteDoDiario {
         return PaginaLida.de(pagina("/?dia=" + data));
     }
 
-    /** Todas as páginas que mostram algo dos registros: cada dia e os detalhes de cada linha. */
+    /** Todas as páginas que mostram algo dos registros: cada dia, os detalhes de cada linha e cada conversa inteira. */
     protected List<String> paginas() throws Exception {
         List<String> paginas = new ArrayList<>(List.of(pagina()));
         for (String data : diasComAcoes()) {
@@ -141,6 +141,12 @@ public abstract class TesteDoDiario {
                     paginas.add(pagina(fora.endereco()));
                 }
             }
+        }
+        for (String conversa : banco.sql("""
+                SELECT '/conversa?antes=9999&depois=9999&sessao=' || sessao.codigo || '&mensagem=' || min(mensagem.codigo)
+                FROM mensagem JOIN sessao ON sessao.id = mensagem.sessao GROUP BY sessao.id
+                """).query(String.class).list()) {
+            paginas.add(pagina(conversa));
         }
         return paginas;
     }

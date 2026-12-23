@@ -119,16 +119,23 @@ class ProjetoDaSessaoTests extends TesteDoDiario {
     }
 
     @Test
-    void textoDoRegistroNuncaViraHtmlNaBusca() throws Exception {
-        String hostil = "login <script>alert(1)</script><mark>x</mark> <b title='x'>&amp;${7*7}[[${7*7}]] </mark>login";
+    void textoDoRegistroNuncaViraHtmlNaBuscaNemNaConversa() throws Exception {
+        String hostil = "login <script>alert(1)</script><mark>x</mark> <b title='x'>&amp;${7*7}[[${7*7}]] </mark>login\n\n  fim";
         escreve("a.jsonl", mensagem("user", "s1", "/home/ana/<i>loja", "2026-12-23T16:00:00.000Z", "u1", hostil));
         rodada.executa();
 
         String html = pagina(enderecoDaBusca("texto", "login"));
 
-        assertThat(PaginaLida.de(html).textos("trecho")).containsExactly(hostil);
+        assertThat(PaginaLida.de(html).textos("trecho")).containsExactly(hostil.replaceAll("\\s+", " "));
         assertThat(PaginaLida.de(html).textos("destaque")).containsExactly("login", "login");
         assertThat(html).contains("&lt;script&gt;", "&lt;mark&gt;").doesNotContain("<script", "<b ", "<mark>", "<i>");
+
+        String conversa = pagina(PaginaLida.de(html).links().get(1).endereco());
+
+        assertThat(conversa).contains("&lt;script&gt;alert(1)&lt;/script&gt;", "login\n\n  fim</p>")
+                .doesNotContain("<script", "<b ", "<mark", "<i>");
+        assertThat(PaginaLida.de(conversa).textos("texto")).containsExactly(hostil.replaceAll("\\s+", " "));
+        assertThat(pagina("/conversa?sessao=s1&mensagem=u1&texto=%22%3E%3Cscript%3E")).doesNotContain("<script");
         assertThat(pagina(enderecoDaBusca("texto", "\"><script>x</script>"))).doesNotContain("<script");
     }
 

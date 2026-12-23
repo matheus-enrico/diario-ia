@@ -56,6 +56,8 @@ class LogTests {
             assertThat(pede(porta, "GET", "/busca?texto=" + marca)).isEqualTo(200);
             assertThat(pede(porta, "GET", "/busca?texto=x&de=" + marca)).isEqualTo(400);
             assertThat(pede(porta, "GET", "/busca?texto=x&projeto=" + marca)).isEqualTo(404);
+            assertThat(pede(porta, "GET", "/conversa?sessao=" + marca + "&mensagem=u" + marca + "&texto=" + marca)).isEqualTo(200);
+            assertThat(pede(porta, "GET", "/conversa?sessao=" + marca + "&mensagem=" + marca)).isEqualTo(404);
             assertThat(pede(porta, "GET", "/" + marca)).isEqualTo(404);
             assertThat(pede(porta, "POST", "/?x=" + marca)).isEqualTo(405);
             assertThat(pede(porta, "GET", "/teste/quebrada?texto=" + marca)).isEqualTo(500);

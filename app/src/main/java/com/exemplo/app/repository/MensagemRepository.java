@@ -2,9 +2,13 @@ package com.exemplo.app.repository;
 
 import com.exemplo.app.model.Autor;
 import com.exemplo.app.model.MensagemAchada;
+import com.exemplo.app.model.MensagemGuardada;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -69,6 +73,52 @@ public class MensagemRepository {
                         linha.getLong("projeto"), Instant.ofEpochMilli(linha.getLong("instante")),
                         autor(linha.getString("autor")), linha.getString("trecho"), linha.getInt("total")))
                 .list();
+    }
+
+    /** Vazia se a mensagem não existe ou é de outra sessão. */
+    public Optional<MensagemGuardada> da(String sessao, String codigo) {
+        return banco.sql("""
+                SELECT codigo, instante, autor, texto FROM mensagem
+                WHERE codigo = :codigo AND sessao = (SELECT id FROM sessao WHERE codigo = :sessao)
+                """)
+                .param("codigo", codigo)
+                .param("sessao", sessao)
+                .query(MensagemRepository::guardada).optional();
+    }
+
+    /** As que vêm antes desta na sessão, da mais próxima para a mais distante. No mesmo horário, a ordem é a do código. */
+    public List<MensagemGuardada> antes(String sessao, MensagemGuardada desta, int quantas) {
+        return banco.sql("""
+                SELECT codigo, instante, autor, texto FROM mensagem
+                WHERE sessao = (SELECT id FROM sessao WHERE codigo = :sessao) AND (instante, codigo) < (:instante, :codigo)
+                ORDER BY instante DESC, codigo DESC
+                LIMIT :quantas
+                """)
+                .param("sessao", sessao)
+                .param("instante", desta.instante().toEpochMilli())
+                .param("codigo", desta.codigo())
+                .param("quantas", quantas)
+                .query(MensagemRepository::guardada).list();
+    }
+
+    /** As que vêm depois desta na sessão, da mais próxima para a mais distante. */
+    public List<MensagemGuardada> depois(String sessao, MensagemGuardada desta, int quantas) {
+        return banco.sql("""
+                SELECT codigo, instante, autor, texto FROM mensagem
+                WHERE sessao = (SELECT id FROM sessao WHERE codigo = :sessao) AND (instante, codigo) > (:instante, :codigo)
+                ORDER BY instante, codigo
+                LIMIT :quantas
+                """)
+                .param("sessao", sessao)
+                .param("instante", desta.instante().toEpochMilli())
+                .param("codigo", desta.codigo())
+                .param("quantas", quantas)
+                .query(MensagemRepository::guardada).list();
+    }
+
+    private static MensagemGuardada guardada(ResultSet linha, int numero) throws SQLException {
+        return new MensagemGuardada(linha.getString("codigo"), Instant.ofEpochMilli(linha.getLong("instante")),
+                autor(linha.getString("autor")), linha.getString("texto"));
     }
 
     private static Long milissegundos(Instant instante) {

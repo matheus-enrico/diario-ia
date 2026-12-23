@@ -23,7 +23,7 @@ class ProtecaoTests extends TesteDoDiario {
 
     private static final String DAQUI = "Host: localhost";
     private static final String DETALHES = "/detalhes?dia=2026-12-23&projeto=1&linha=outros";
-    private static final List<String> ROTAS = List.of("/", "/?dia=2026-12-23", DETALHES, "/busca?texto=fazer", "/nao-existe", "/estilo.css", "/error", "/teste/quebrada");
+    private static final List<String> ROTAS = List.of("/", "/?dia=2026-12-23", DETALHES, "/busca?texto=fazer", "/conversa?sessao=s1&mensagem=u", "/nao-existe", "/estilo.css", "/error", "/teste/quebrada");
 
     @Test
     void enderecoDeOutroSiteSempreRecusado() throws Exception {

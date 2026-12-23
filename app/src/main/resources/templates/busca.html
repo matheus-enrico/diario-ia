@@ -45,7 +45,7 @@
                 <span class="caminho" th:if="${item.caminho() != null}" th:text="${item.caminho()}"></span>
             </h2>
             <p class="cabecalho"><span class="autor" th:text="${item.autor()}"></span>, <time class="quando" th:datetime="${item.momento()}" th:text="${item.quando()}"></time></p>
-            <p class="trecho"><th:block th:each="pedaco : ${item.trecho()}"><mark class="destaque" th:if="${pedaco.destaque()}" th:text="${pedaco.texto()}"></mark><th:block th:unless="${pedaco.destaque()}" th:text="${pedaco.texto()}"></th:block></th:block></p>
+            <p><a class="trecho" th:href="${item.conversa()}"><th:block th:each="pedaco : ${item.trecho()}"><mark class="destaque" th:if="${pedaco.destaque()}" th:text="${pedaco.texto()}"></mark><th:block th:unless="${pedaco.destaque()}" th:text="${pedaco.texto()}"></th:block></th:block></a></p>
         </article>
         <nav aria-label="Páginas" th:if="${resultados.paginas() > 1}">
             <a class="botao" th:if="${resultados.anterior() != null}" th:href="${resultados.anterior()}">Página anterior</a>

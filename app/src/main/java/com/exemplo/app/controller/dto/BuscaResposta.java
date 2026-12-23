@@ -37,7 +37,7 @@ public record BuscaResposta(BuscaPedido pedido, List<Projeto> projetos, Erro err
     }
 
     public record Item(String projeto, String caminho, String autor, LocalDateTime momento, String quando,
-            List<Busca.Pedaco> trecho) {
+            List<Busca.Pedaco> trecho, String conversa) {
     }
 
     public static BuscaResposta de(BuscaPedido pedido, Map<Long, NomeDoProjeto> projetos, Erro erro, Resultados resultados) {
@@ -50,14 +50,15 @@ public record BuscaResposta(BuscaPedido pedido, List<Projeto> projetos, Erro err
     }
 
     public static Resultados resultados(BuscaPedido pedido, int pagina, Busca.Achadas achadas) {
-        return new Resultados(quantidade(achadas.total()), achadas.itens().stream().map(BuscaResposta::item).toList(), pagina,
+        return new Resultados(quantidade(achadas.total()), achadas.itens().stream().map(item -> item(item, pedido)).toList(), pagina,
                 achadas.paginas(), pagina > 1 ? pedido.naPagina(pagina - 1) : null,
                 pagina < achadas.paginas() ? pedido.naPagina(pagina + 1) : null);
     }
 
-    private static Item item(Busca.Item item) {
+    private static Item item(Busca.Item item, BuscaPedido pedido) {
         return new Item(item.projeto().nome(), item.projeto().caminho(), Textos.autor(item.autor()), item.quando(),
-                Textos.quando(item.quando()), item.trecho());
+                Textos.quando(item.quando()), item.trecho(),
+                pedido.conversa(ConversaPedido.em(item.sessao(), item.mensagem()), item.mensagem()));
     }
 
     private static String quantidade(int total) {
