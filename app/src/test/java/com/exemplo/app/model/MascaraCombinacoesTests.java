@@ -36,6 +36,7 @@ class MascaraCombinacoesTests {
             "--pwd \"x\" ", "--pwd ", "token:", "Authorization: Bearer x ", "authorization: ", "basic ", "token x", "credential={\"a\":",
             "$(pwd):", "$PWD", "$PWD-", "`pwd`:/a ", "**senha:** x ", "**senha**: x ", "senha", "\"", "'", "`", "\\\"", "\\'", "'\\''", "\\", "\\n", "\\r", "\n",
             " ", "a", "a1b2c3d4 ", ".", ":", "/", "=", ",", ";", "&&", "|", ">", "- ", "#", "@", "%3D", "[", "]", "(", ")", "{", "}", "$(",
+            "token: x y ", " = ", "token x ", ", \"x\"", "|| \"x\"", "? ", "if x ", "value: ", "\" {", "$(curl x; ",
             "curl ", "curl -u ana:x ", "-u ", "-u a:b ", "-u \"a:b\" ", "-uana:x", "; docker ", "://", "://a:b@h ", ":\\/\\/a:", "ghp" + "_a1 ",
             "sk" + "-a1b2c3 ", "npm" + "_a1b2c3 ", "ey" + "Ja.b.c ", "ey" + "J", "-----BEGIN PRIVATE" + " KEY-----", "-----END PRIVATE" + " KEY-----");
     /** O que vem antes e depois das repetições. Um valor que não fecha some logo, e esconderia a demora em ler o que há nele. */

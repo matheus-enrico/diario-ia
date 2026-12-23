@@ -21,7 +21,7 @@ final class Nomes {
      */
     private static final Pattern SINAL = Pattern.compile("(?:%5[Dd]|\\[[^\\[\\]\\n]{0,60}+]|\\.[\\p{L}\\p{N}_.-]*+|[]\"'`\\\\*]){0,200}+"
             + "(?:(?:[^\"'`\\\\\\n:=]{1,60}+|:[\\p{L}:._-]{1,60}+)(?=(?:\\\\*+[\"'`]){1,200}+\\s{0,20}+(?::|=>))(?:\\\\*+[\"'`]){1,200}+)?+"
-            + "[ \\t]*+(?:[?+]?+=++|:(?!:)=*+|:(?=:[^\\s\\d]{0,40}+\\d))>?+");
+            + "[ \\t]*+(?:(?:\\|\\||\\?\\?|[?+])?+=++|[?!]?+:(?!:)=*+|:(?=:[^\\s\\d]{0,40}+\\d))>?+");
     /** Em Markdown, {@code **Senha:** x}: o que fecha o negrito vem depois do sinal. */
     private static final Pattern MARCACAO = Pattern.compile("[*_`]{1,5}+(?=\\s|\\z)");
     /**
@@ -35,9 +35,9 @@ final class Nomes {
     /** Em código, o cabeçalho e o valor podem ser dois textos: {@code ("Authorization", "Bearer x")}. */
     private static final Pattern CREDENCIAL_SEPARADA = Pattern.compile("(?:\\\\*+[\"'`])++\\s*+,\\s*+(?:\\\\*+[\"'`])++"
             + "(?:(?:bearer|basic|token|apikey|negotiate)\\s|(?=[^\"'`\\d]{0,60}+\\d)[^\\s\"'`]{8,}+)", Pattern.CASE_INSENSITIVE);
-    /** Depois de "senha:", o que só existe em YAML: etiqueta, bloco, comentário e valor nas linhas de baixo. */
+    /** Depois de "senha:", o que só existe em YAML: etiqueta, bloco e comentário. */
     private static final Pattern YAML = Pattern.compile("[ \\t]*+(?:[!&][\\w!./-]*+[ \\t]++\\S|[|>][+\\d-]{0,2}+[ \\t]*+(?:#|\\r?+\\n|\\\\)"
-            + "|#[^\\n]{0,200}+\\n|\\r?+\\n(?:[ \\t\\r]*+\\n)*+(?:[ \\t]++\\S|-\\s|#))");
+            + "|#[^\\n]{0,200}+\\n)");
     private static final Pattern ESPACOS = Pattern.compile("(?:[ \\t]|\\\\\\r?+\\n)*+");
     private static final Pattern LINHAS = Pattern.compile("\\s*+");
     private static final Pattern ESQUEMA = Pattern.compile("(?:bearer|basic|token|apikey|negotiate)[ \\t]++", Pattern.CASE_INSENSITIVE);
@@ -48,12 +48,14 @@ final class Nomes {
     private final String texto;
     private final Valor valor;
     private final Argumento argumento;
+    private final Declaracao declaracao;
     private int objetoAte;
 
     Nomes(String texto, boolean caminho) {
         this.texto = texto;
         this.valor = new Valor(texto, caminho);
         this.argumento = new Argumento(valor);
+        this.declaracao = new Declaracao(valor);
     }
 
     void marca(Marcas marcas) {
@@ -77,7 +79,8 @@ final class Nomes {
             return Faixa.TUDO;
         }
         if (sinal < 0) {
-            return depoisDaOpcao(palavra, nome.end());
+            boolean opcao = valor.letra(palavra) == '-';
+            return !opcao && declaracao.semSinal(nome.end()) ? Faixa.TUDO : depoisDaOpcao(palavra, nome.end());
         }
         int inicio = inicio(palavra, sinal);
         if (inicio < 0) {
@@ -86,7 +89,8 @@ final class Nomes {
         if (nome.group("objeto") != null && valor.comeca(OBJETO, inicio)) {
             return objeto(inicio);
         }
-        return credencial ? semEsquema(palavra, inicio) : valor.le(palavra, inicio);
+        Faixa segredo = credencial ? semEsquema(palavra, inicio) : valor.le(palavra, inicio);
+        return !segredo.vazia() && !segredo.equals(Faixa.TUDO) && declaracao.continua(sinal, segredo) ? Faixa.TUDO : segredo;
     }
 
     private int comecoDaPalavra(int inicio) {
@@ -98,21 +102,20 @@ final class Nomes {
         return i < inicio && valor.letra(i - 1) == '\\' ? i + 1 : i;
     }
 
-    /** Onde começa o valor, ou -1 se ele ocupa linhas de YAML. Em JSON, pode vir na linha de baixo. */
+    /**
+     * Onde começa o valor, ou -1 se ele está nas linhas de baixo. Entre aspas, em JSON e depois de um "=", dá para ler ali. Sem
+     * aspas, depois de um "=", a linha de baixo é outra coisa.
+     */
     private int inicio(int palavra, int sinal) {
-        int depois = sinal;
-        if (valor.letra(sinal - 1) == ':') {
-            int embaixo = valor.fim(LINHAS, sinal);
-            if (nomeEntreAspas(sinal) && Aspas.aspas(valor.letra(embaixo))) {
-                return embaixo;
-            }
-            boolean outraLinha = nomeEntreAspas(sinal) && embaixo < texto.length() && embaixo > valor.fim(ESPACOS, sinal);
-            depois = depoisDaMarcacao(palavra, sinal);
-            if (outraLinha || valor.comeca(YAML, depois)) {
-                return -1;
-            }
+        boolean doisPontos = valor.letra(sinal - 1) == ':';
+        int depois = doisPontos ? depoisDaMarcacao(palavra, sinal) : sinal;
+        int embaixo = valor.fim(LINHAS, depois);
+        int aoLado = valor.fim(ESPACOS, depois);
+        boolean outraLinha = embaixo > aoLado && embaixo < texto.length();
+        if (outraLinha && Aspas.aspas(valor.letra(embaixo)) && (!doisPontos || nomeEntreAspas(sinal) || valor.fechaAspas(embaixo))) {
+            return embaixo;
         }
-        return valor.fim(ESPACOS, depois);
+        return doisPontos && (outraLinha || valor.comeca(YAML, depois)) ? -1 : aoLado;
     }
 
     /** Uma letra só pode ser outra coisa, como em {@code ls token:* x}: só é marcação se também estiver antes do nome. */

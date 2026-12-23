@@ -64,6 +64,8 @@ Escolhas dentro da regra:
 - Seguem a letra da seção 4.3 e perdem o valor, mesmo sem segredo: `max_tokens: 4096`, `token == null` e `http://localhost:5173/@vite/client`.
 - Um `[` de teste do terminal conta como lista: `[ "$PWD" = /x ] && PWD=x` some inteiro.
 - Ler a pasta atual, com `$PWD` ou `$(pwd)`, não é dar nome a uma senha: `docker run -v "$(pwd)":/app` fica igual.
+- Some o texto inteiro quando o valor não é o que vem logo depois do sinal: há um tipo no meio (`token: string = "x"`, `var token *string = x`), mais de um valor (`token = a || "x"`, `user, token = "ana", "x"`) ou o valor está na linha de baixo (`token:`) ou no campo ao lado (`name: TOKEN` e `value: x`).
+- O `-u` só é do curl até o comando dele acabar, em `&&`, `||`, `;`, `|`, `&` ou quebra de linha, fora de aspas e de parênteses. Um `&` colado dos dois lados não conta, porque pode ser de um endereço sem aspas (`?a=1&b=2`), nem a quebra de linha antes de um traço, que é opção ou item de lista.
 - `Authorization` só é garantido com `Bearer` e `Basic`, como o SPEC pede. Em outros esquemas pode sumir só a primeira palavra.
 
 ### O esquema inicial do banco muda no próprio `001.sql` até a primeira entrega (#7)

@@ -17,7 +17,8 @@ final class Valor {
     private static final Pattern OUTRO_CAMPO = Pattern.compile("[)\\]}]*+,[\"'{]");
     /** Depois das aspas que já estavam abertas, o texto acaba ou vem outra coisa. Colado, seria o resto do valor. */
     private static final Pattern FIM_DO_TEXTO = Pattern.compile("(?:\\\\*+[\"'`])*+(?:[\\s,;:.)\\]}&|<>]|\\\\++[nrt]|\\z)");
-    private static final Pattern VAZIO = Pattern.compile("(?:(\\\\*+[\"'`])\\1|\\[\\s*+]|\\(\\s*+\\)|\\{\\s*+})" + FIM_DO_TEXTO);
+    /** Em {@code """x"""}, as duas primeiras aspas não são um valor vazio. */
+    private static final Pattern VAZIO = Pattern.compile("(?:(\\\\*+[\"'`])\\1(?!\\1\\s*+\\S)|\\[\\s*+]|\\(\\s*+\\)|\\{\\s*+})" + FIM_DO_TEXTO);
     private static final Pattern NADA = Pattern.compile("(?:\\s|\\\\++[nrt])*+\\z");
     /** As das aspas, e as quebras de linha escritas com letras, como em {@code printf "Senha:\n"}. */
     private static final Pattern BARRAS = Pattern.compile("(?:\\\\++[nrt])*+\\\\*+");
@@ -53,6 +54,12 @@ final class Valor {
             return comeca(FIM_DO_TEXTO, depoisDasBarras + 1) ? Faixa.nada(inicio) : Faixa.TUDO;
         }
         return comBarras ? Faixa.TUDO : comAspas(inicio);
+    }
+
+    /** Se ali fecham as aspas que já estavam abertas, como em {@code read -p "Senha: "}. */
+    boolean fechaAspas(int posicao) {
+        aspas.ate(posicao);
+        return Aspas.aspas(letra(posicao)) && aspas.fecha(posicao);
     }
 
     /** Em {@code ""'x'}, o terminal junta os dois pedaços. */

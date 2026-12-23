@@ -68,6 +68,8 @@ class MascaraHostilTests {
                 "\"pwd: # a\" ", "\"pwd: #a\" ", "pwd: #a ", "pwd::a", "\"pwd\": |\n", "pwd:\n#\n", "#pwd:\n", "'\\''", "'pwd='\\''a",
             "'pwd='\\''a'\\'' ",
                 "'\\", "'\\''pwd=a ", "sh -c 'pwd=a' ", "sh -c \"pwd=a ", "sh ", "\\n", "pwd:\\n- ", "\"a&pwd=a&pwd=", "pwd=a&", "pwd=(a);",
+                "pwd: a ", "pwd: a | ", "pwd a ", "pwd a =", "pwd, a", "pwd {", "\"pwd\" { a", "pwd\n\n", "pwd=a if ", "pwd=a, ", "pwd=\n", "pwd=a\n",
+                "curl;", "curl\n", "curl\n-", "curl (", "curl \"$(", "curl a'b ", "curl 'a' ",
                 "pwd: !!a ", "pwd: &a ", "\"pwd:a", "credential={\"a\":", "credential={\"a\":\"b\"} ", "-----BEGIN PRIVATE" +
             " KEY-----a-----END "));
         List<Caso> casos = new ArrayList<>();
