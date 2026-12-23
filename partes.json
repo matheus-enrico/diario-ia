@@ -1,1 +1,1 @@
-[]
+[{"pasta": "app", "linguagem": "java", "porta": 8080, "usa": ["sqlite", "arquivos"]}]

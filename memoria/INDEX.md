@@ -6,6 +6,7 @@
 
 ## Só quando a tarefa envolver...
 - arquitetura.md — camadas e módulos (nova funcionalidade, refatoração)
+- java.md — como escrever, testar e organizar a parte em java
 - evals.md — medir um agente de IA: onde ficam os evals, o que chega a eles e como escrever
 - decisoes/0001-memoria-no-mesmo-pr.md — por que a memória vai junto com o código (processo, PR)
 
