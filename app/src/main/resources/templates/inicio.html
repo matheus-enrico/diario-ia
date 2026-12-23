@@ -10,7 +10,7 @@
 <main>
     <h1>Diário de IA</h1>
     <p class="leitura" role="status" th:if="${leitura.frase() != null}" th:text="${leitura.frase()}"></p>
-    <p th:if="${projetos.isEmpty() and leitura.terminou()}">Nenhuma ação encontrada nos registros.</p>
+    <p th:if="${projetos.isEmpty() and leitura.frase() == null}">Nenhuma ação encontrada nos registros.</p>
     <ul th:unless="${projetos.isEmpty()}">
         <li th:each="projeto : ${projetos}">
             <strong class="projeto" th:text="${projeto.nome()}"></strong>

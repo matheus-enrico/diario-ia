@@ -6,6 +6,8 @@ source roteiros/_copia.sh
 
 mkdir "$lugar/registros" "$lugar/dados"
 cp entrada/-home-bruno-blog/*.jsonl "$lugar/registros/"
+# A trava deixada aberta por uma versão antiga: fechar a permissão dela não pode soltá-la.
+install -m 666 /dev/null "$lugar/dados/diario.db.trava"
 primeira=$(porta_livre)
 liga primeira "$lugar/dados/diario.db" "$primeira"
 espera_no_ar primeira "$primeira"

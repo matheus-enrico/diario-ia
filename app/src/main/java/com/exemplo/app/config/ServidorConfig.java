@@ -1,14 +1,12 @@
 package com.exemplo.app.config;
 
-import jakarta.servlet.DispatcherType;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.tomcat.ConfigurableTomcatWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.boot.web.server.context.WebServerInitializedEvent;
-import org.springframework.boot.web.server.servlet.ConfigurableServletWebServerFactory;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
@@ -21,20 +19,15 @@ class ServidorConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServidorConfig.class);
 
-    @Bean
-    FilterRegistrationBean<FiltroDeEndereco> filtroDeEndereco() {
-        FilterRegistrationBean<FiltroDeEndereco> registro = new FilterRegistrationBean<>(new FiltroDeEndereco());
-        registro.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ERROR);
-        registro.setOrder(Ordered.HIGHEST_PRECEDENCE);
-        return registro;
-    }
-
     /** Vem por último e no código, para que nem SERVER_ADDRESS abra o diário para a rede. */
     @Bean
     @Order(Ordered.LOWEST_PRECEDENCE)
-    WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> soNoProprioComputador() throws UnknownHostException {
+    WebServerFactoryCustomizer<ConfigurableTomcatWebServerFactory> soNoProprioComputador() throws UnknownHostException {
         InetAddress daqui = InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
-        return servidor -> servidor.setAddress(daqui);
+        return servidor -> {
+            servidor.setAddress(daqui);
+            servidor.addEngineValves(new FiltroDeEndereco());
+        };
     }
 
     @EventListener

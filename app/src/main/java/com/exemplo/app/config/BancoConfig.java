@@ -2,6 +2,9 @@ package com.exemplo.app.config;
 
 import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,9 +43,10 @@ class BancoConfig {
     HikariDataSource bancoDeGravacao(ArquivoDoBanco arquivo) {
         HikariDataSource conexoes = conexoes(arquivo, "gravacao", 1);
         try {
+            confereEscrita(conexoes);
             atualizaEsquema(conexoes);
             return conexoes;
-        } catch (RuntimeException e) {
+        } catch (SQLException | RuntimeException e) {
             conexoes.close();
             throw ArquivoDoBanco.naoAbre(pedido, e);
         }
@@ -84,6 +88,16 @@ class BancoConfig {
         conexoes.setPoolName(nome);
         conexoes.setMaximumPoolSize(quantas);
         return conexoes;
+    }
+
+    /** Sem isto, um banco em dia que só dá para ler abriria sem erro, e nenhuma rodada conseguiria gravar. */
+    private static void confereEscrita(DataSource banco) throws SQLException {
+        try (Connection conexao = banco.getConnection(); Statement comando = conexao.createStatement()) {
+            comando.execute("BEGIN IMMEDIATE");
+            // Num banco só de leitura, o BEGIN IMMEDIATE sozinho passa: é a escrita que falha.
+            comando.execute("CREATE TABLE confere_escrita (x)");
+            comando.execute("ROLLBACK");
+        }
     }
 
     /** Aplica os scripts que faltam, em ordem. Cada um termina dizendo o número do esquema que deixou. */

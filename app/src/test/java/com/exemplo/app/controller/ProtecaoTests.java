@@ -47,10 +47,15 @@ class ProtecaoTests extends TesteDoDiario {
             recusa(pede("GET", rota, "Host: mau.exemplo", "X-Forwarded-Host: localhost"),
                     rota + " com Host mau e X-Forwarded-Host localhost");
             recusa(pede("GET", rota), rota + " sem Host");
+            // O Tomcat recusa TRACE por conta própria, antes de chamar o programa.
+            recusa(pede("TRACE", rota, "Host: mau.exemplo"), "TRACE " + rota + " com Host de outro site");
+            recusa(pede("TRACE", rota, DAQUI, "Origin: http://mau.exemplo"), "TRACE " + rota + " com Origin de outro site");
         }
-        for (String metodo : List.of("POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD")) {
+        for (String metodo : List.of("POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD", "TRACE", "CONNECT")) {
             assertThat(pede(metodo, "/", "Host: mau.exemplo").codigo()).as(metodo).isEqualTo(403);
         }
+        assertThat(pede("OPTIONS", "*", "Host: mau.exemplo").codigo()).isEqualTo(403);
+        assertThat(pede("OPTIONS", "*", DAQUI, "Origin: http://mau.exemplo").codigo()).isEqualTo(403);
     }
 
     private static void recusa(Resposta resposta, String caso) {
@@ -112,6 +117,11 @@ class ProtecaoTests extends TesteDoDiario {
         respostas.put("200 estático", pede("GET", "/estilo.css", DAQUI));
         respostas.put("200 OPTIONS", pede("OPTIONS", "/", DAQUI));
         respostas.put("200 OPTIONS de navegador", pede("OPTIONS", "/", DAQUI, "Origin: http://localhost", consulta));
+        respostas.put("200 OPTIONS do servidor", pede("OPTIONS", "*", DAQUI));
+        respostas.put("400 letra proibida", pede("GET", "/{", DAQUI));
+        respostas.put("400 código torto", pede("GET", "/%zz", DAQUI));
+        respostas.put("403 Host torto", pede("GET", "/", "Host: a b"));
+        respostas.put("403 dois Hosts", pede("GET", "/", DAQUI, DAQUI));
         respostas.put("403", pede("GET", "/", "Host: mau.exemplo"));
         respostas.put("403 Origin", pede("GET", "/", DAQUI, "Origin: http://mau.exemplo"));
         respostas.put("403 OPTIONS", pede("OPTIONS", "/", DAQUI, "Origin: http://mau.exemplo", consulta));
@@ -119,6 +129,7 @@ class ProtecaoTests extends TesteDoDiario {
         respostas.put("405", pede("POST", "/", DAQUI));
         respostas.put("405 estático", pede("POST", "/estilo.css", DAQUI));
         respostas.put("405 TRACE", pede("TRACE", "/", DAQUI));
+        respostas.put("403 TRACE", pede("TRACE", "/", "Host: mau.exemplo"));
         respostas.put("500", pede("GET", "/teste/quebrada", DAQUI));
         respostas.forEach((caso, resposta) ->
                 assertThat(resposta.codigo()).as(caso).isEqualTo(Integer.parseInt(caso.substring(0, 3))));

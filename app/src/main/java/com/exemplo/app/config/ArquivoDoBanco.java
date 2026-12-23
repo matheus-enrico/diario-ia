@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
@@ -76,7 +77,7 @@ final class ArquivoDoBanco implements AutoCloseable {
 
     private static FileLock trava(Path arquivo) throws IOException {
         criaSoDoDono(arquivo);
-        return travaOuFecha(FileChannel.open(arquivo, StandardOpenOption.WRITE));
+        return travaOuFecha(FileChannel.open(arquivo, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS));
     }
 
     /** Nulo quando outra cópia já tem a trava. */
@@ -102,14 +103,26 @@ final class ArquivoDoBanco implements AutoCloseable {
         }
     }
 
-    /** Para o arquivo que já existia: a versão anterior do programa deixava os outros lerem. */
+    /**
+     * Para o arquivo que já existia: a versão anterior do programa deixava os outros lerem. Num atalho, não mexe: ele pode
+     * apontar para um arquivo que não é do diário.
+     */
     static void fechaParaOsOutros(Path arquivo) {
         try {
-            if (!Files.exists(arquivo) || PASTA_DO_DONO.containsAll(Files.getPosixFilePermissions(arquivo))) {
+            if (!Files.exists(arquivo, LinkOption.NOFOLLOW_LINKS)) {
+                return;
+            }
+            PosixFileAttributes atual = Files.readAttributes(arquivo, PosixFileAttributes.class,
+                    LinkOption.NOFOLLOW_LINKS);
+            // Conferido aqui porque a mudança de permissão do Java segue o atalho até quando se pede que não.
+            if (atual.isSymbolicLink()) {
+                throw new FileSystemException("é um atalho");
+            }
+            if (ARQUIVO_DO_DONO.containsAll(atual.permissions())) {
                 return;
             }
             // O root conseguiria mudar o arquivo de outra pessoa, e ela ficaria sem ele.
-            if (!Files.getOwner(arquivo).getName().equals(System.getProperty("user.name"))) {
+            if (!atual.owner().getName().equals(System.getProperty("user.name"))) {
                 throw new FileSystemException("é de outra pessoa");
             }
             Files.setPosixFilePermissions(arquivo, ARQUIVO_DO_DONO);

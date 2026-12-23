@@ -43,7 +43,7 @@ class SituacaoTests extends TesteDoDiario {
         FileSystemUtils.deleteRecursively(ENTRADA);
         rodada.executa();
         assertThat(pagina()).contains(NAO_EXISTE, ENTRADA.toString())
-                .doesNotContain(VAZIA, SEM_PERMISSAO);
+                .doesNotContain(VAZIA, SEM_PERMISSAO, "Nenhuma ação");
 
         apareceELe();
     }
@@ -52,7 +52,7 @@ class SituacaoTests extends TesteDoDiario {
     void pastaVaziaEDitaNaPaginaELidaQuandoChegaRegistro() throws Exception {
         rodada.executa();
         assertThat(pagina()).contains(VAZIA, ENTRADA.toString())
-                .doesNotContain(NAO_EXISTE, SEM_PERMISSAO);
+                .doesNotContain(NAO_EXISTE, SEM_PERMISSAO, "Nenhuma ação");
 
         apareceELe();
     }
@@ -66,7 +66,7 @@ class SituacaoTests extends TesteDoDiario {
                 assumeFalse(Files.isReadable(ENTRADA) && Files.isExecutable(ENTRADA), "o root abre tudo");
                 rodada.executa();
                 assertThat(pagina()).as(fechada).contains(SEM_PERMISSAO, ENTRADA.toString())
-                        .doesNotContain(NAO_EXISTE, VAZIA);
+                        .doesNotContain(NAO_EXISTE, VAZIA, "Nenhuma ação");
             } finally {
                 Files.setPosixFilePermissions(ENTRADA, PosixFilePermissions.fromString("rwx------"));
             }
@@ -100,8 +100,9 @@ class SituacaoTests extends TesteDoDiario {
         Path arquivo = Files.writeString(lugar.resolve("nao-e-pasta.txt"), "conteudo");
         try (ConfigurableApplicationContext programa = SpringApplication.run(AppApplication.class,
                 "--PASTA_ENTRADA=" + arquivo, "--SQLITE_ARQUIVO=" + lugar.resolve("diario-arquivo.db"),
-                "--SERVER_PORT=0")) {
-            assertThat(paginaDe(programa)).contains(NAO_EXISTE, arquivo.toString()).doesNotContain(VAZIA, SEM_PERMISSAO);
+                "--SERVER_PORT=0", "--diario.rodada-automatica=false")) {
+            programa.getBean(Rodada.class).executa();
+            assertThat(paginaDe(programa)).contains(NAO_EXISTE, arquivo.toString()).doesNotContain(VAZIA, SEM_PERMISSAO, "Nenhuma ação");
         }
     }
 
@@ -126,7 +127,7 @@ class SituacaoTests extends TesteDoDiario {
         try {
             assumeFalse(Files.isReadable(sub), "o root abre tudo");
             rodada.executa();
-            assertThat(pagina()).contains(SEM_PERMISSAO, ENTRADA.toString()).doesNotContain(NAO_EXISTE, VAZIA);
+            assertThat(pagina()).contains(SEM_PERMISSAO, ENTRADA.toString()).doesNotContain(NAO_EXISTE, VAZIA, "Nenhuma ação");
         } finally {
             Files.setPosixFilePermissions(sub, PosixFilePermissions.fromString("rwx------"));
         }
@@ -185,6 +186,27 @@ class SituacaoTests extends TesteDoDiario {
                 segunda.join(20_000);
             }
             assertThat(paginaDe(programa)).contains("79 ações").doesNotContain("Lendo registros");
+        }
+    }
+
+    @Test
+    void umArquivoSoFicaNoSingular() throws Exception {
+        Path entrada = Files.createDirectory(lugar.resolve("projects"));
+        Files.writeString(entrada.resolve("s1.jsonl"), acao("s1") + "\n");
+        CountDownLatch chegou = new CountDownLatch(1);
+        CountDownLatch solta = new CountDownLatch(1);
+        try (ConfigurableApplicationContext programa = SpringApplication.run(AppApplication.class,
+                "--PASTA_ENTRADA=" + entrada, "--SQLITE_ARQUIVO=" + lugar.resolve("diario.db"), "--SERVER_PORT=0",
+                "--diario.rodada-automatica=false")) {
+            seguraNo("toolu_s1", programa.getBean("bancoDeGravacao", HikariDataSource.class), chegou, solta);
+            Thread leitura = Thread.ofPlatform().start(programa.getBean(Rodada.class)::executa);
+            try {
+                assertThat(chegou.await(20, TimeUnit.SECONDS)).isTrue();
+                assertThat(paginaDe(programa)).contains("Lendo registros: 0 de 1 arquivo<");
+            } finally {
+                solta.countDown();
+                leitura.join(20_000);
+            }
         }
     }
 

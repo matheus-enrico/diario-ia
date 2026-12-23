@@ -1,6 +1,7 @@
 package com.exemplo.app.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.exemplo.app.AppApplication;
@@ -69,6 +70,47 @@ class BancoSoDoDonoTests {
             confereArquivos(pasta);
             assertThat(permissao(pasta)).isEqualTo("rwxr-xr-x");
         }
+    }
+
+    @Test
+    void bancoQueOsOutrosNaoAbremMasNaoEstaEm600TambemPassa() throws Exception {
+        Path pasta = Files.createDirectory(lugar.resolve("dados"));
+        sobe(pasta).close();
+        muda(pasta.resolve("diario.db"), "rwx------");
+        muda(pasta.resolve("diario.db.trava"), "rwx------");
+
+        try (ConfigurableApplicationContext programa = sobe(pasta)) {
+            confereArquivos(pasta);
+        }
+    }
+
+    /** Quem escreve na pasta poderia apontar estes nomes para um arquivo da pessoa que não tem nada com o diário. */
+    @Test
+    void atalhoNoLugarDaTravaNaoESeguido() throws Exception {
+        for (String permissao : List.of("rw-r--r--", "rw-------")) {
+            Path pasta = Files.createDirectory(lugar.resolve("trava " + permissao));
+            Path alheio = Files.writeString(pasta.resolve("alheio.txt"), "outra coisa");
+            muda(alheio, permissao);
+            Files.createSymbolicLink(pasta.resolve("diario.db.trava"), alheio);
+
+            assertThatThrownBy(() -> ArquivoDoBanco.reserva(pasta.resolve("diario.db")).close())
+                    .isInstanceOf(FalhaDeInicio.class);
+            assertThat(permissao(alheio)).isEqualTo(permissao);
+        }
+    }
+
+    @Test
+    void atalhoNoLugarDoWalEDoShmNaoMudaOArquivoApontado(CapturedOutput saida) throws Exception {
+        Path alheio = Files.writeString(lugar.resolve("alheio.txt"), "outra coisa");
+        muda(alheio, "rw-r--r--");
+        for (String nome : List.of("diario.db-wal", "diario.db-shm")) {
+            Files.createSymbolicLink(lugar.resolve(nome), alheio);
+        }
+
+        ArquivoDoBanco.reserva(lugar.resolve("diario.db")).close();
+
+        assertThat(permissao(alheio)).isEqualTo("rw-r--r--");
+        assertThat(saida).contains("diario.db-wal, e não consegui", "diario.db-shm, e não consegui");
     }
 
     /** /proc/version é do root e todos leem: nem o root consegue mudar, então o teste nunca estraga a máquina. */
