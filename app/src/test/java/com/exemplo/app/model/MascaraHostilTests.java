@@ -7,8 +7,11 @@ import java.lang.management.ThreadMXBean;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -67,13 +70,16 @@ class MascaraHostilTests {
                 "'\\", "'\\''pwd=a ", "sh -c 'pwd=a' ", "sh -c \"pwd=a ", "sh ", "\\n", "pwd:\\n- ", "\"a&pwd=a&pwd=", "pwd=a&", "pwd=(a);",
                 "pwd: !!a ", "pwd: &a ", "\"pwd:a", "credential={\"a\":", "credential={\"a\":\"b\"} ", "-----BEGIN PRIVATE" +
             " KEY-----a-----END "));
-        hostis.parallelStream().forEach(pedaco -> confere(pedaco, pedaco.repeat(QUATRO_MB / pedaco.length())));
-        List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "(", "{", "]", ",", "a\n", "&rm ", "{\"").parallelStream().forEach(pedaco -> {
-            String resto = pedaco.repeat(QUATRO_MB / pedaco.length());
+        List<Caso> casos = new ArrayList<>();
+        for (String pedaco : hostis) {
+            casos.add(new Caso(pedaco, () -> pedaco.repeat(QUATRO_MB / pedaco.length())));
+        }
+        for (String pedaco : List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "(", "{", "]", ",", "a\n", "&rm ", "{\"")) {
             for (String comeco : List.of("senha=", "senha=\"", "senha: [\"", "\"senha=")) {
-                confere(comeco + pedaco, comeco + resto);
+                casos.add(new Caso(comeco + pedaco, () -> comeco + pedaco.repeat(QUATRO_MB / pedaco.length())));
             }
-        });
+        }
+        confereEmParalelo(casos);
     }
 
     @Test
@@ -90,27 +96,95 @@ class MascaraHostilTests {
     @Test
     void mascaraAguentaUmFimSoParaMuitosComecos() {
         String fim = "@\"'`]} -----END PRIVATE" + " KEY-----";
-        List.of("://a:", "://a:b", "://:1", "pwd=[\"", "pwd=[a", "pwd={\"", "pwd=\"\n", "pwd=\\\"\n", "curl -u \"a", "/-u", "/-uana",
-                "curl(docker ", "pwd.", "authorization.",
-                "credential={\"a\":", "\"pwd: #a", "'pwd='\\\\''a").parallelStream()
-                .forEach(pedaco -> confere(pedaco, "curl " + pedaco.repeat(QUATRO_MB / pedaco.length()) + fim));
+        List<Caso> casos = List.of("://a:", "://a:b", "://:1", "pwd=[\"", "pwd=[a", "pwd={\"", "pwd=\"\n", "pwd=\\\"\n", "curl -u \"a", "/-u",
+                "/-uana", "curl(docker ", "pwd.", "authorization.", "credential={\"a\":", "\"pwd: #a", "'pwd='\\\\''a").stream()
+                .map(pedaco -> new Caso(pedaco, () -> "curl " + pedaco.repeat(QUATRO_MB / pedaco.length()) + fim))
+                .toList();
+        confereEmParalelo(casos);
     }
 
-    private static void confere(String nome, String texto) {
-        FutureTask<Long> caso = new FutureTask<>(() -> {
-            TextoSeguro.de(new TextoCru(texto));
-            return PROCESSADOR.getCurrentThreadCpuTime();
+    private record Caso(String nome, Supplier<String> texto) {}
+
+    private static void confereEmParalelo(List<Caso> casos) {
+        // Em paralelo, as threads disputam os contadores do JaCoCo; só falha se passar do limite medido sozinho.
+        Queue<Caso> lentos = new ConcurrentLinkedQueue<>();
+        Queue<Thread> sobras = new ConcurrentLinkedQueue<>();
+        casos.parallelStream().forEach(caso -> {
+            Thread sobra = mede(caso, lentos);
+            if (sobra != null) {
+                sobras.add(sobra);
+            }
         });
-        Thread linha = Thread.ofPlatform().daemon().start(caso);
+        esperaSobras(sobras);
+        for (Caso caso : lentos) {
+            confere(caso.nome(), caso.texto().get());
+        }
+    }
+
+    private static Thread mede(Caso caso, Queue<Caso> lentos) {
+        FutureTask<Long> tarefa = comeca(caso.texto().get());
+        Thread linha = Thread.ofPlatform().daemon().start(tarefa);
         try {
             // Sem olhar de tempos em tempos, um caso que não acaba nunca prenderia a suíte.
             while (!linha.join(ESPERA)) {
-                confereTempo(nome, PROCESSADOR.getThreadCpuTime(linha.threadId()));
+                if (passouDoLimite(PROCESSADOR.getThreadCpuTime(linha.threadId()))) {
+                    tarefa.cancel(true);
+                    lentos.add(caso);
+                    return linha;
+                }
             }
-            confereTempo(nome, caso.get());
+            if (passouDoLimite(tarefa.get())) {
+                lentos.add(caso);
+            }
+            return null;
+        } catch (InterruptedException | ExecutionException falha) {
+            throw new IllegalStateException(caso.nome(), falha);
+        }
+    }
+
+    private static void esperaSobras(Queue<Thread> sobras) {
+        long prazo = System.nanoTime() + LIMITE.toNanos();
+        try {
+            for (Thread sobra : sobras) {
+                long falta = prazo - System.nanoTime();
+                if (falta <= 0) {
+                    return;
+                }
+                sobra.join(Duration.ofNanos(falta));
+            }
+        } catch (InterruptedException falha) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(falha);
+        }
+    }
+
+    private static void confere(String nome, String texto) {
+        FutureTask<Long> tarefa = comeca(texto);
+        Thread linha = Thread.ofPlatform().daemon().start(tarefa);
+        try {
+            // Sem olhar de tempos em tempos, um caso que não acaba nunca prenderia a suíte.
+            while (!linha.join(ESPERA)) {
+                long nanos = PROCESSADOR.getThreadCpuTime(linha.threadId());
+                if (passouDoLimite(nanos)) {
+                    tarefa.cancel(true);
+                    confereTempo(nome, nanos);
+                }
+            }
+            confereTempo(nome, tarefa.get());
         } catch (InterruptedException | ExecutionException falha) {
             throw new IllegalStateException(nome, falha);
         }
+    }
+
+    private static FutureTask<Long> comeca(String texto) {
+        return new FutureTask<>(() -> {
+            TextoSeguro.de(new TextoCru(texto));
+            return PROCESSADOR.getCurrentThreadCpuTime();
+        });
+    }
+
+    private static boolean passouDoLimite(long nanos) {
+        return Math.max(0, nanos) >= LIMITE.toNanos();
     }
 
     private static void confereTempo(String nome, long nanos) {
