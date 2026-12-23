@@ -121,6 +121,9 @@ public abstract class TesteDoDiario {
                 for (PaginaLida.Link linha : bloco.linhas()) {
                     paginas.add(pagina(linha.endereco()));
                 }
+                for (PaginaLida.Link fora : bloco.fora()) {
+                    paginas.add(pagina(fora.endereco()));
+                }
             }
         }
         return paginas;

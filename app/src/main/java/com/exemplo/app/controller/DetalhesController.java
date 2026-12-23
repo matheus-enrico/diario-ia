@@ -20,12 +20,16 @@ class DetalhesController {
 
     @GetMapping("/detalhes")
     String detalhes(@RequestParam(required = false) String dia, @RequestParam(required = false) String projeto,
-            @RequestParam(required = false) String linha, Model pagina) {
+            @RequestParam(required = false) String linha, @RequestParam(required = false) String pagina, Model modelo) {
         LocalDate data = Endereco.data(dia);
         long codigo = Endereco.projeto(projeto);
         Linha escolhida = Endereco.linha(linha);
-        pagina.addAttribute("detalhes", detalhes.detalhes(data, codigo, escolhida).map(DetalhesResposta::de)
-                .orElseThrow(Endereco::projetoNaoEncontrado));
+        int numero = Endereco.pagina(pagina);
+        if (!detalhes.existe(codigo)) {
+            throw Endereco.projetoNaoEncontrado();
+        }
+        modelo.addAttribute("detalhes", detalhes.detalhes(data, codigo, escolhida, numero)
+                .map(achados -> DetalhesResposta.de(achados, codigo, linha)).orElseThrow(Endereco::paginaNaoEncontrada));
         return "detalhes";
     }
 }

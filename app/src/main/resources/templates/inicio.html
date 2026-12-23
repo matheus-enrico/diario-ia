@@ -30,12 +30,18 @@
             <span class="nome" th:text="${projeto.nome()}"></span>
             <span class="caminho" th:if="${projeto.caminho() != null}" th:text="${projeto.caminho()}"></span>
         </h3>
-        <ul>
+        <ul th:unless="${projeto.linhas().isEmpty()}">
             <li th:each="linha : ${projeto.linhas()}">
                 <a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}"
                    th:text="${linha.frase()}"></a>
             </li>
+            <li th:unless="${projeto.mais().isEmpty()}">E mais:
+                <th:block th:each="linha, vez : ${projeto.mais()}"><a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}" th:text="${linha.frase()}"></a><th:block th:unless="${vez.last}">, </th:block></th:block>
+            </li>
         </ul>
+        <p class="fora" th:if="${projeto.foraDaContagem()}">
+            <a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha='fora')}">Fora da contagem</a>
+        </p>
     </section>
 </main>
 </body>

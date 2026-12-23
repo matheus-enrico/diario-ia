@@ -43,7 +43,7 @@ class ResumoDoDiaTests extends TesteDoDiario {
             "WebFetch     | url           | http://ana:x@a.exemplo:80 | loja-api: Acessou o site a.exemplo",
             "WebFetch     | url           | sem endereço           | loja-api: Rodou 1 outro comando",
             "Edit         | outro         | x                      | loja-api: Rodou 1 outro comando",
-            "Bash         | command       | rm -rf build           | loja-api: Rodou 1 outro comando",
+            "Bash         | command       | rm -rf build           | loja-api: Apagou 1 vez",
             "Task         | prompt        | Ache o token           | loja-api: Rodou 1 outro comando"})
     void cadaFerramentaTemOSeuTipo(String ferramenta, String campo, String valor, String esperado) throws Exception {
         linhas.add(uso("s1", LOJA, HORA, "toolu_1", ferramenta, campo, valor));
@@ -134,7 +134,8 @@ class ResumoDoDiaTests extends TesteDoDiario {
                 "is_error":true,"content":[{"type":"text","text":"Permission to use Bash has been denied"}]""", null));
         linhas.add(uso("s1", LOJA, HORA, "toolu_c", "WebFetch", "url", "https://recusado.io"));
         linhas.add(recusada("s1", HORA, "toolu_c"));
-        assertThat(resumo()).isEmpty();
+        // O bloco existe só para levar ao que ficou de fora.
+        assertThat(resumo()).containsExactly("loja-api: ");
         assertThat(dia(DIA).texto()).doesNotContain("atenção", "recusado.txt", "recusado.io", "rm -rf");
 
         // O texto da recusa sem is_error, ou no meio, é de uma ação que aconteceu.

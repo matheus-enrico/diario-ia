@@ -12,8 +12,10 @@ import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
 import com.exemplo.app.model.ProblemaDaPasta;
 import com.exemplo.app.model.Trecho;
+import com.exemplo.app.model.Uso;
 import com.exemplo.app.repository.Gravador;
 import com.exemplo.app.repository.PosicaoRepository;
+import com.exemplo.app.service.comando.Classificador;
 import java.io.IOException;
 import java.util.List;
 import org.slf4j.Logger;
@@ -98,6 +100,10 @@ public class Rodada {
 
     private static Lote.Linha linha(LinhaLida lida) {
         return new Lote.Linha(lida.numero(), lida.sessao(), lida.instante(), lida.deSubagente(),
-                lida.pasta().map(Pasta::de), lida.usos().stream().map(Acao::de).toList(), lida.retornos());
+                lida.pasta().map(Pasta::de), lida.usos().stream().map(Rodada::acao).toList(), lida.retornos());
+    }
+
+    private static Acao acao(Uso uso) {
+        return uso.comando() ? Acao.de(uso, Classificador.classifica(uso.detalhe())) : Acao.de(uso);
     }
 }

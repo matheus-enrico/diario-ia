@@ -14,6 +14,8 @@ final class Endereco {
 
     private static final Pattern DATA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final Pattern PROJETO = Pattern.compile("\\d{1,18}");
+    private static final Pattern PAGINA = Pattern.compile("[1-9]\\d{0,8}");
+    private static final String FORA = "fora";
 
     private Endereco() {
     }
@@ -37,9 +39,26 @@ final class Endereco {
         return Long.parseLong(texto);
     }
 
+    /** Nula para {@code linha=fora}: as ações que nenhuma linha conta. */
     static Linha linha(String texto) {
-        return Arrays.stream(Linha.values()).filter(linha -> linha.name().toLowerCase(Locale.ROOT).equals(texto)).findFirst()
-                .orElseThrow(() -> new PedidoRecusado(HttpStatus.NOT_FOUND, ErroResposta.de(HttpStatus.NOT_FOUND.value())));
+        return FORA.equals(texto) ? null : Arrays.stream(Linha.values())
+                .filter(linha -> linha.name().toLowerCase(Locale.ROOT).equals(texto)).findFirst()
+                .orElseThrow(Endereco::paginaNaoEncontrada);
+    }
+
+    /** Sem número no endereço, é a primeira. */
+    static int pagina(String texto) {
+        if (texto == null) {
+            return 1;
+        }
+        if (!PAGINA.matcher(texto).matches()) {
+            throw paginaNaoEncontrada();
+        }
+        return Integer.parseInt(texto);
+    }
+
+    static PedidoRecusado paginaNaoEncontrada() {
+        return new PedidoRecusado(HttpStatus.NOT_FOUND, ErroResposta.de(HttpStatus.NOT_FOUND.value()));
     }
 
     static PedidoRecusado projetoNaoEncontrado() {

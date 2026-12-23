@@ -39,6 +39,11 @@ final class Mascara {
     }
 
     static String esconde(String texto, boolean caminho) {
+        return esconde(texto, caminho, List.of(new Faixa(0, texto.length()))).getFirst();
+    }
+
+    /** Só estes pedaços do texto, com as letras que o texto inteiro esconderia. */
+    static List<String> esconde(String texto, boolean caminho, List<Faixa> pedacos) {
         Mascara mascara = new Mascara(texto);
         new Nomes(texto, caminho).marca(mascara.marcas);
         // Procurar um texto fixo é muito mais rápido do que tentar um padrão em cada letra, e quase nenhum texto tem estes.
@@ -57,7 +62,7 @@ final class Mascara {
         if (texto.contains("-----BEGIN ")) {
             mascara.marcaBlocos();
         }
-        return mascara.marcas.aplica();
+        return mascara.marcas.aplica(pedacos);
     }
 
     private void marcaBlocos() {

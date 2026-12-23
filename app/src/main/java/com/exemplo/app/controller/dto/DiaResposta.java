@@ -9,7 +9,7 @@ import java.util.Locale;
 public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, String explicacao, LocalDate anterior,
         LocalDate seguinte, Ultimo ultimo) {
 
-    public record Bloco(long projeto, String nome, String caminho, List<Linha> linhas) {
+    public record Bloco(long projeto, String nome, String caminho, List<Linha> linhas, List<Linha> mais, boolean foraDaContagem) {
     }
 
     public record Linha(String codigo, String frase) {
@@ -28,8 +28,12 @@ public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, S
     }
 
     private static Bloco bloco(Dia.Bloco bloco) {
-        return new Bloco(bloco.projeto(), bloco.nome().nome(), bloco.nome().caminho(), bloco.linhas().stream()
-                .map(linha -> new Linha(linha.linha().name().toLowerCase(Locale.ROOT), linha.texto())).toList());
+        return new Bloco(bloco.projeto(), bloco.nome().nome(), bloco.nome().caminho(), linhas(bloco.linhas()),
+                linhas(bloco.mais()), bloco.foraDaContagem());
+    }
+
+    private static List<Linha> linhas(List<Dia.Frase> frases) {
+        return frases.stream().map(frase -> new Linha(frase.linha().name().toLowerCase(Locale.ROOT), frase.texto())).toList();
     }
 
     private static String explicacao(Dia.Conteudo conteudo, boolean lendo) {

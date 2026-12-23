@@ -21,8 +21,8 @@ espera() { # espera <texto>
 }
 
 pagina > /dev/null || { echo "A página não respondeu."; exit 1; }
-espera " blog Acessou o site spring.io Rodou 1 outro comando "
-dia=2026-12-21 espera " loja-api Criou 1 arquivo Rodou 2 outros comandos "
+espera " blog Compilou 1 vez Acessou o site spring.io "
+dia=2026-12-21 espera " loja-api Criou 1 arquivo Rodou os testes 1 vez: falhou Rodou 1 outro comando "
 dia=2026-12-22 espera " loja-api Alterou 1 arquivo Acessou o site docs.spring.io "
 
 mkdir -p "$pasta"

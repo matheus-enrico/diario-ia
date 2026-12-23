@@ -2,6 +2,7 @@ package com.exemplo.app.model;
 
 import java.util.BitSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -117,21 +118,24 @@ final class Marcas {
         return recuos;
     }
 
-    /** O texto que se pode guardar. */
-    String aplica() {
-        if (!tudo && secretas.isEmpty()) {
-            return texto;
-        }
-        if (tudo || TextoDificil.dificil(texto)) {
-            return OCULTO;
+    /** Os pedaços do texto como se podem guardar. */
+    List<String> aplica(List<Faixa> pedacos) {
+        if (tudo || !secretas.isEmpty() && TextoDificil.dificil(texto)) {
+            return pedacos.stream().map(pedaco -> OCULTO).toList();
         }
         compridos.forEach(this::marcaRepeticoes);
+        return pedacos.stream().map(this::aplica).toList();
+    }
+
+    private String aplica(Faixa pedaco) {
         StringBuilder limpo = new StringBuilder();
-        int copiado = 0;
-        for (int inicio = secretas.nextSetBit(0); inicio >= 0; inicio = secretas.nextSetBit(copiado)) {
+        int copiado = pedaco.inicio();
+        int inicio = secretas.nextSetBit(copiado);
+        while (inicio >= 0 && inicio < pedaco.fim()) {
             limpo.append(texto, copiado, inicio).append(OCULTO);
-            copiado = secretas.nextClearBit(inicio);
+            copiado = Math.min(secretas.nextClearBit(inicio), pedaco.fim());
+            inicio = secretas.nextSetBit(copiado);
         }
-        return limpo.append(texto, copiado, texto.length()).toString();
+        return limpo.append(texto, copiado, pedaco.fim()).toString();
     }
 }

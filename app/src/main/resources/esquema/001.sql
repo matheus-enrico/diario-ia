@@ -22,7 +22,9 @@ CREATE TABLE acao (
     sessao   INTEGER NOT NULL REFERENCES sessao (id),
     instante INTEGER NOT NULL,
     -- O comando, o caminho, o site ou o nome da ferramenta, já sem segredo.
-    detalhe  TEXT NOT NULL
+    detalhe  TEXT NOT NULL,
+    -- 1 se o código de saída do comando não é o dos testes que ele rodou, como em "mvn test | tail".
+    saida_escondida INTEGER NOT NULL
 ) STRICT;
 
 CREATE INDEX acao_por_sessao ON acao (sessao, instante);
@@ -31,19 +33,22 @@ CREATE INDEX acao_por_instante ON acao (instante, sessao);
 -- O que uma ação fez. A chave reconhece o arquivo ou o site; o alvo, já sem segredo, só serve para mostrar.
 CREATE TABLE efeito (
     acao  INTEGER NOT NULL REFERENCES acao (id) ON DELETE CASCADE,
-    tipo  TEXT NOT NULL CHECK (tipo IN ('escreveu', 'alterou', 'leu', 'acessou_site', 'outro')),
+    tipo  TEXT NOT NULL CHECK (tipo IN ('escreveu', 'alterou', 'leu', 'testou', 'apagou', 'instalou', 'compilou',
+                                           'acessou_site', 'outro')),
     chave TEXT NOT NULL,
     alvo  TEXT NOT NULL,
     PRIMARY KEY (acao, tipo, chave),
     -- Arquivo e site contam por chave; o resto conta por ação.
-    CONSTRAINT efeito_unidade CHECK ((tipo = 'outro') = (chave = ''))
+    CONSTRAINT efeito_unidade CHECK ((tipo IN ('escreveu', 'alterou', 'leu', 'acessou_site')) = (chave <> ''))
 ) STRICT, WITHOUT ROWID;
 
 -- Guarda o código da ação, e não o id: o resultado pode ser lido antes dela.
 CREATE TABLE resultado (
     acao     TEXT PRIMARY KEY,
     situacao TEXT NOT NULL CHECK (situacao IN ('sucesso', 'falha', 'desconhecido', 'nao_executada')),
-    criou    INTEGER NOT NULL
+    criou    INTEGER NOT NULL,
+    -- O que disse o resumo de testes na saída, que não é guardada. Só vale se a ação tiver saida_escondida.
+    testes   TEXT CHECK (testes IN ('sucesso', 'falha'))
 ) STRICT, WITHOUT ROWID;
 
 -- O resumo e os detalhes leem daqui, com o mesmo filtro: por isso as quantidades batem.
@@ -52,8 +57,14 @@ SELECT sessao.projeto,
        acao.instante,
        acao.codigo,
        acao.detalhe,
-       coalesce(resultado.situacao, 'desconhecido') AS situacao,
-       CASE efeito.tipo WHEN 'acessou_site' THEN 'sites' WHEN 'outro' THEN 'outros' ELSE 'arquivos' END AS linha,
+       CASE WHEN efeito.tipo = 'testou' AND acao.saida_escondida = 1 AND resultado.situacao IS NOT 'nao_executada'
+            THEN coalesce(resultado.testes, 'desconhecido')
+            ELSE coalesce(resultado.situacao, 'desconhecido') END AS situacao,
+       CASE WHEN efeito.tipo = 'testou' THEN 'testes'
+            WHEN efeito.tipo IN ('apagou', 'instalou', 'compilou') THEN efeito.tipo
+            WHEN efeito.tipo = 'acessou_site' THEN 'sites'
+            WHEN efeito.tipo = 'outro' THEN 'outros'
+            ELSE 'arquivos' END AS linha,
        CASE WHEN efeito.tipo <> 'escreveu' THEN efeito.tipo
             WHEN resultado.criou = 1 THEN 'criou'
             ELSE 'alterou' END AS tipo,

@@ -1,7 +1,10 @@
 package com.exemplo.app.client.claudecode;
 
+import static java.util.stream.Collectors.joining;
+
 import com.exemplo.app.model.Resultado;
 import com.exemplo.app.model.Retorno;
+import com.exemplo.app.model.SaidaDeTestes;
 import java.util.ArrayList;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
@@ -26,7 +29,8 @@ final class TradutorDeRetornos {
             boolean emSegundoPlano = extra.hasNonNull("backgroundTaskId");
             // Os dados extras são da linha inteira: com vários resultados nela, não dá para saber de qual são.
             boolean criou = achados.size() == 1 && "create".equals(extra.path("type").asString(""));
-            retornos.add(new Retorno(Campos.identificador(bloco.path("tool_use_id")), resultado(bloco, emSegundoPlano), criou));
+            retornos.add(new Retorno(Campos.identificador(bloco.path("tool_use_id")), resultado(bloco, emSegundoPlano), criou,
+                    SaidaDeTestes.resultado(texto(bloco.path("content"))).orElse(null)));
         }
         return retornos;
     }
@@ -43,6 +47,8 @@ final class TradutorDeRetornos {
     }
 
     private static String texto(JsonNode conteudo) {
-        return conteudo.isArray() ? conteudo.path(0).path("text").asString("") : conteudo.asString("");
+        return conteudo.isArray()
+                ? conteudo.valueStream().map(parte -> parte.path("text").asString("")).collect(joining("\n"))
+                : conteudo.asString("");
     }
 }

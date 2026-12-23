@@ -17,7 +17,7 @@ Tudo é só acrescentado; nada é apagado. Só mudam o projeto em `sessao` e a p
 | `mensagem_busca` | índice FTS5 sobre `mensagem` | preenchido por gatilho do banco: não existe mensagem fora do índice |
 | `arquivo_lido` | `chave`, `posicao`, `linhas`, `inicio_tamanho`, `inicio_resumo` | o caminho não vai ao banco, só a chave dele |
 
-- **Resultado é tabela à parte** porque assim nenhuma ordem de chegada importa. Ação sem linha em `resultado` é "desconhecido", sem ninguém escrever isso. **`resultado.testes`** (`passou`, `falhou` ou nulo) sai do texto de todo `tool_result`, na hora, e o texto é descartado. Só é usado se a ação tiver `saida_escondida`.
+- **Resultado é tabela à parte** porque assim nenhuma ordem de chegada importa. Ação sem linha em `resultado` é "desconhecido", sem ninguém escrever isso. **`resultado.testes`** (`sucesso`, `falha` ou nulo) sai do texto de todo `tool_result`, na hora, e o texto é descartado. Só é usado se a ação tiver `saida_escondida`.
 - **Instante em UTC.** O dia nunca é guardado: a consulta calcula o começo e o fim do dia no fuso do computador e filtra por `instante`.
 - **Nada é decidido com texto mascarado.** `chave` são os 128 primeiros bits do SHA-256 do valor cru e normalizado, calculados em memória. Contar arquivos e sites diferentes, reconhecer projeto e saber se está fora dele usa chave; `alvo` e `pasta`, mascarados, só servem para mostrar. Limite: quem já tem o banco poderia adivinhar, por tentativa, um segredo curto que esteja dentro do próprio caminho.
 - **Visão `linha_do_dia`:** cada ação com a sua linha, a `unidade` que ela conta e um `grupo`: `contada`; `nao_executada`; ou `sem_sucesso`, só em arquivos, quando falhou ou é desconhecido. "Leu arquivo" só entra se não foi executado. O resumo conta unidades diferentes em `contada`. Os detalhes mostram um item por unidade, da mesma visão e com o mesmo filtro: por isso batem.
@@ -44,7 +44,7 @@ Pacote base `com.exemplo.app`. As camadas são as de `memoria/java.md`.
 | Pacote | Faz | Esconde | Fala com |
 |---|---|---|---|
 | `client.claudecode` | acha os arquivos, separa as linhas e traduz cada uma em `Fato`: `Uso`, `Retorno`, `Fala` | todo o formato do Claude Code: JSON, nomes de campos e ferramentas, textos de recusa | `model` |
-| `service.comando` | recebe o comando e o `cwd`; devolve tipos, alvos, suspeitas e `saida_escondida` | aspas, heredoc, separadores, prefixos, `cd`, tabela de comandos. Função pura, sem Spring | `model` |
+| `service.comando` | recebe o comando; devolve tipos, sites e `saida_escondida`. As suspeitas, que precisam do `cwd`, entram com os avisos | aspas, heredoc, separadores, prefixos, `cd`, tabela de comandos. Função pura, sem Spring | `model` |
 | `service.leitura` | a rodada: a cada 30 s, do arquivo mais antigo para o mais novo, lote por lote; publica a situação ("12 de 77") | ordem, lotes, o que fazer em cada falha | `client`, `service.comando`, `repository` |
 | `service.diario` | resumo, frases, avisos, detalhes, dia vizinho | regras das 5 linhas e do plural | `repository` |
 | `service.conversa` | busca e conversa em volta de uma mensagem | montagem da consulta FTS5, cortes | `repository` |

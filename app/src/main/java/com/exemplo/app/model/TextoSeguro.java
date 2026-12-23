@@ -1,5 +1,6 @@
 package com.exemplo.app.model;
 
+import java.util.List;
 import java.util.Locale;
 
 /** Texto sem segredo, o único que o banco aceita. O construtor é fechado: não há como criar um sem passar pela {@link Mascara}. */
@@ -24,6 +25,12 @@ public final class TextoSeguro {
     public static TextoSeguro deServidor(TextoCru servidor) {
         String seguro = Mascara.esconde(servidor.valor(), true);
         return new TextoSeguro(seguro.toLowerCase(Locale.ROOT).replace(Marcas.OCULTO.toLowerCase(Locale.ROOT), Marcas.OCULTO));
+    }
+
+    /** Os nomes de servidor que estão nestas posições de um comando. O que o comando esconde, eles escondem. */
+    static List<TextoSeguro> deServidores(TextoCru comando, List<Faixa> servidores) {
+        return servidores.isEmpty() ? List.of() : Mascara.esconde(comando.valor(), false, servidores).stream()
+                .map(TextoCru::new).map(TextoSeguro::deServidor).toList();
     }
 
     public String valor() {

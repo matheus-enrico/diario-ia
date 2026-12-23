@@ -7,7 +7,11 @@ import java.util.List;
 /** O que a IA fez num dia, e para onde ir a partir dele. */
 public record Dia(LocalDate data, List<Bloco> projetos, Conteudo conteudo, Vizinhos vizinhos) {
 
-    public record Bloco(long projeto, NomeDoProjeto nome, List<Frase> linhas) {
+    /**
+     * @param mais os pedaços do "E mais", a última linha quando não cabem todas; vazia quando cabem
+     * @param foraDaContagem se há ações que nenhuma linha conta
+     */
+    public record Bloco(long projeto, NomeDoProjeto nome, List<Frase> linhas, List<Frase> mais, boolean foraDaContagem) {
     }
 
     public record Frase(Linha linha, String texto) {
