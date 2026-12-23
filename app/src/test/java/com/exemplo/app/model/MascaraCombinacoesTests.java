@@ -23,10 +23,21 @@ class MascaraCombinacoesTests {
     private static final int CURTAS = 300_000;
     private static final int PEQUENO = 8 * 1024;
     private static final int GRANDE = 4 * PEQUENO;
+    /** Na primeira peneira, os dois textos são oito vezes menores. */
+    private static final int PENEIRA = PEQUENO / 8;
     /** Quatro vezes o texto leva umas quatro vezes o tempo. Ao quadrado, seriam dezesseis. */
     private static final int VEZES = 9;
     /** Abaixo disso, a medida é só ruído: um texto deste tamanho leva um ou dois milissegundos. */
     private static final long POUCO = 15_000_000;
+    /**
+     * Quem passa de VEZES e de POUCO nos textos maiores passa destes nos da peneira. Se 4a + 16b é 9 vezes a + b, então b é 5/7 de
+     * a. Em textos oito vezes menores, essa parte pesa oito vezes menos, e a conta dá 4,98 em vez de 9. E, em um texto oito vezes
+     * menor, o tempo é no máximo 64 vezes menor. Os dois têm folga, porque o tamanho dos textos não é exato.
+     */
+    private static final double VEZES_NA_PENEIRA = 4.7;
+    private static final long POUCO_NA_PENEIRA = POUCO / 80;
+    /** Daqui em diante o ruído não pesa, e uma medida basta: um texto grande ao quadrado leva muitos segundos. */
+    private static final long SEM_RUIDO = 1_000_000_000;
     private static final int TENTATIVAS = 4;
     private static final int MUITAS = 30;
     private static final int BASTAM = 10;
@@ -45,10 +56,26 @@ class MascaraCombinacoesTests {
             List.of("{\"pwd\": \"", "\"}"), List.of("curl -u \"ana:", "\""), List.of("curl ", ":@"), List.of("://a:", "@h"),
             List.of("basic ", ""), List.of("-----BEGIN PRIVATE" + " KEY-----", ""));
 
-    private record Combinacao(List<String> emVolta, String meio) {
+    /** Reprovou no GitHub sem levar o quadrado: um tamanho tinha repetições pares, e o outro, ímpares. */
+    private static final Combinacao SO_UM_DEGRAU = new Combinacao(List.of("-----BEGIN PRIVATE" + " KEY-----", ""), "--pwd \"x\" @--pwd x \" {", 1);
 
-        String texto(int tamanho) {
-            return emVolta.getFirst() + meio.repeat(tamanho / meio.length()) + emVolta.getLast();
+    /**
+     * Com um número ímpar de repetições pode sobrar uma aspa aberta, e aí a leitura segue por outro caminho, umas cinco vezes mais
+     * caro. Só se comparam textos com a mesma sobra: senão, essa diferença parece o quadrado, ou o esconde.
+     */
+    private record Combinacao(List<String> emVolta, String meio, int sobra) {
+
+        static Stream<Combinacao> de(List<String> emVolta, String meio) {
+            boolean comAspas = meio.chars().anyMatch(letra -> Aspas.aspas((char) letra));
+            return IntStream.rangeClosed(0, comAspas ? 1 : 0).mapToObj(sobra -> new Combinacao(emVolta, meio, sobra));
+        }
+
+        int repeticoes(int tamanho) {
+            return tamanho / meio.length() / 2 * 2 + sobra;
+        }
+
+        String texto(int repeticoes) {
+            return emVolta.getFirst() + meio.repeat(repeticoes) + emVolta.getLast();
         }
     }
 
@@ -60,18 +87,26 @@ class MascaraCombinacoesTests {
         for (int i = 0; i < PEDACOS.size(); i++) {
             for (String outro : PEDACOS.subList(i, PEDACOS.size())) {
                 String par = PEDACOS.get(i) + outro;
-                EM_VOLTA.forEach(emVolta -> combinacoes.add(new Combinacao(emVolta, par)));
+                EM_VOLTA.forEach(emVolta -> Combinacao.de(emVolta, par).forEach(combinacoes::add));
             }
         }
         IntStream.range(0, SORTEADAS).forEach(i ->
-                combinacoes.add(new Combinacao(um(sorte, EM_VOLTA), pedacos(sorte, 3 + sorte.nextInt(3)))));
+                Combinacao.de(um(sorte, EM_VOLTA), pedacos(sorte, 3 + sorte.nextInt(3))).forEach(combinacoes::add));
+        Combinacao.de(SO_UM_DEGRAU.emVolta(), SO_UM_DEGRAU.meio()).forEach(combinacoes::add);
 
         // Com muitas, já se sabe que falhou: medir todas levaria muitos minutos.
-        List<Combinacao> suspeitas = combinacoes.parallelStream().unordered().filter(MascaraCombinacoesTests::cresceDemais).limit(MUITAS)
-                .toList();
+        List<Combinacao> suspeitas = combinacoes.parallelStream().unordered()
+                .filter(combinacao -> cresce(combinacao, PENEIRA, VEZES_NA_PENEIRA, POUCO_NA_PENEIRA))
+                .filter(combinacao -> cresce(combinacao, PEQUENO, VEZES, POUCO)).limit(MUITAS).toList();
 
         // Medida de novo sozinha: em paralelo, uma linha atrapalha a outra.
-        assertThat(suspeitas.stream().filter(MascaraCombinacoesTests::cresceDemais).limit(BASTAM)).as("semente %d", SEMENTE).isEmpty();
+        assertThat(suspeitas.stream().filter(MascaraCombinacoesTests::cresceDemais).findFirst()).as("semente %d", SEMENTE).isEmpty();
+        assertThat(suspeitas).as("com a lista cheia, ficou combinação sem medir").hasSizeLessThan(MUITAS);
+    }
+
+    @Test
+    void combinacaoQueSoTemUmDegrauNaoEConfundidaComOQuadrado() {
+        assertThat(cresceDemais(SO_UM_DEGRAU)).isFalse();
     }
 
     @Test
@@ -102,14 +137,26 @@ class MascaraCombinacoesTests {
         return lista.get(sorte.nextInt(lista.size()));
     }
 
-    /** Só é lento se for lento sempre: uma medida alta sozinha pode ser a máquina ocupada ou o Java ainda se aquecendo. */
+    /** Um degrau, em que o texto maior segue por outro caminho, só aparece uma vez. O quadrado continua depois dele. */
     private static boolean cresceDemais(Combinacao combinacao) {
-        String pequeno = combinacao.texto(PEQUENO);
-        String grande = combinacao.texto(GRANDE);
+        return cresce(combinacao, PEQUENO, VEZES, POUCO) && cresce(combinacao, GRANDE, VEZES, POUCO);
+    }
+
+    /**
+     * Compara um texto com outro quatro vezes maior. Só é lento se for lento sempre: uma medida alta sozinha pode ser a máquina
+     * ocupada ou o Java ainda se aquecendo.
+     */
+    private static boolean cresce(Combinacao combinacao, int tamanho, double vezes, long pouco) {
+        int repeticoes = combinacao.repeticoes(tamanho);
+        String pequeno = combinacao.texto(repeticoes);
+        String grande = combinacao.texto(4 * repeticoes + combinacao.sobra());
         for (int i = 0; i < TENTATIVAS; i++) {
             long tempo = tempo(grande);
-            if (tempo < POUCO || tempo < VEZES * tempo(pequeno)) {
+            if (tempo < pouco || tempo < vezes * tempo(pequeno)) {
                 return false;
+            }
+            if (tempo > SEM_RUIDO) {
+                return true;
             }
         }
         return true;
