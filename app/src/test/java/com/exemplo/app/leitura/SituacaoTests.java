@@ -202,7 +202,8 @@ class SituacaoTests extends TesteDoDiario {
             Thread leitura = Thread.ofPlatform().start(programa.getBean(Rodada.class)::executa);
             try {
                 assertThat(chegou.await(20, TimeUnit.SECONDS)).isTrue();
-                assertThat(paginaDe(programa)).contains("Lendo registros: 0 de 1 arquivo<");
+                assertThat(paginaDe(programa)).contains("Lendo registros: 0 de 1 arquivo<")
+                        .doesNotContain("Nenhuma ação");
             } finally {
                 solta.countDown();
                 leitura.join(20_000);

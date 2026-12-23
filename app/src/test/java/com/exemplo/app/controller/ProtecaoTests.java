@@ -61,6 +61,7 @@ class ProtecaoTests extends TesteDoDiario {
     private static void recusa(Resposta resposta, String caso) {
         assertThat(resposta.codigo()).as(caso).isEqualTo(403);
         assertThat(resposta.corpo()).as(caso).contains("Pedido recusado").doesNotContain("loja-api");
+        assertThat(resposta.cabecalhos().get("Content-Language")).as(caso).containsExactly("pt-BR");
     }
 
     @ParameterizedTest
@@ -120,16 +121,21 @@ class ProtecaoTests extends TesteDoDiario {
         respostas.put("200 OPTIONS do servidor", pede("OPTIONS", "*", DAQUI));
         respostas.put("400 letra proibida", pede("GET", "/{", DAQUI));
         respostas.put("400 código torto", pede("GET", "/%zz", DAQUI));
+        respostas.put("403 Host vazio", Resposta.deHttp11(porta, "GET", "/", "Host:"));
+        respostas.put("400 sem Host em HTTP/1.1", Resposta.deHttp11(porta, "GET", "/"));
         respostas.put("403 Host torto", pede("GET", "/", "Host: a b"));
         respostas.put("403 dois Hosts", pede("GET", "/", DAQUI, DAQUI));
         respostas.put("403", pede("GET", "/", "Host: mau.exemplo"));
         respostas.put("403 Origin", pede("GET", "/", DAQUI, "Origin: http://mau.exemplo"));
         respostas.put("403 OPTIONS", pede("OPTIONS", "/", DAQUI, "Origin: http://mau.exemplo", consulta));
+        respostas.put("403 OPTIONS do servidor", pede("OPTIONS", "*", "Host: mau.exemplo"));
+        respostas.put("403 OPTIONS do servidor com Origin", pede("OPTIONS", "*", DAQUI, "Origin: http://mau.exemplo"));
         respostas.put("404", pede("GET", "/nao-existe", DAQUI));
         respostas.put("405", pede("POST", "/", DAQUI));
         respostas.put("405 estático", pede("POST", "/estilo.css", DAQUI));
         respostas.put("405 TRACE", pede("TRACE", "/", DAQUI));
         respostas.put("403 TRACE", pede("TRACE", "/", "Host: mau.exemplo"));
+        respostas.put("403 TRACE com Origin", pede("TRACE", "/", DAQUI, "Origin: http://mau.exemplo"));
         respostas.put("500", pede("GET", "/teste/quebrada", DAQUI));
         respostas.forEach((caso, resposta) ->
                 assertThat(resposta.codigo()).as(caso).isEqualTo(Integer.parseInt(caso.substring(0, 3))));
