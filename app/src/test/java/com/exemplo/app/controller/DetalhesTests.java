@@ -55,6 +55,15 @@ class DetalhesTests extends TesteDoDiario {
     }
 
     @Test
+    void aOrdemEADoHorarioENaoADoCodigoDaAcao() throws Exception {
+        escreve("s1.jsonl", uso("s1", LOJA, hora("15:00"), "toolu_a", "Bash", "command", "depois"),
+                uso("s1", LOJA, hora("14:00"), "toolu_b", "Bash", "command", "antes"));
+        rodada.executa();
+
+        assertThat(detalhes("loja-api", "Rodou 2 outros comandos").textos("detalhe")).containsExactly("antes", "depois");
+    }
+
+    @Test
     void arquivosSaemAgrupadosComTodasAsAcoesQueContam() throws Exception {
         escreve("s1.jsonl",
                 uso("s1", LOJA, hora("14:00"), "toolu_1", "Write", "file_path", LOJA + "/b.txt"), criou("s1", hora("14:00"), "toolu_1"),

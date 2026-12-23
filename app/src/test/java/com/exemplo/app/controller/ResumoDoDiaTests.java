@@ -157,6 +157,32 @@ class ResumoDoDiaTests extends TesteDoDiario {
                 "antigo: Rodou 1 outro comando");
     }
 
+    /** A IA só tentou: quem tem a ação recusada por último não fez nada depois dos outros. */
+    @Test
+    void acaoRecusadaNaoMudaAOrdemDosProjetos() throws Exception {
+        linhas.add(uso("s1", "/home/ana/antigo", "2026-12-23T10:00:00.000Z", "toolu_1", "Bash", "command", "ls"));
+        linhas.add(uso("s2", "/home/ana/novo", "2026-12-23T12:00:00.000Z", "toolu_2", "Bash", "command", "ls"));
+        linhas.add(uso("s1", "/home/ana/antigo", "2026-12-23T13:00:00.000Z", "toolu_3", "Bash", "command", "ls"));
+        linhas.add(recusada("s1", "2026-12-23T13:00:00.000Z", "toolu_3"));
+
+        assertThat(resumo()).containsExactly("novo: Rodou 1 outro comando", "antigo: Rodou 1 outro comando");
+    }
+
+    @Test
+    void duasCopiasDiferentesDoMesmoResultadoDaoNoMesmoEmQualquerOrdem() throws Exception {
+        List<String> copias = List.of(criou("s1", HORA, "toolu_1"), deuCerto("s1", HORA, "toolu_1"),
+                falhou("s1", HORA, "toolu_2"), deuCerto("s1", HORA, "toolu_2"));
+        for (List<String> ordem : List.of(copias, copias.reversed())) {
+            comecaVazio();
+            linhas.clear();
+            linhas.add(uso("s1", LOJA, HORA, "toolu_1", "Write", "file_path", LOJA + "/a.txt"));
+            linhas.add(uso("s1", LOJA, HORA, "toolu_2", "Edit", "file_path", LOJA + "/b.txt"));
+            linhas.addAll(ordem);
+
+            assertThat(resumo()).containsExactly("loja-api: Criou 1 arquivo");
+        }
+    }
+
     @Test
     void semDataMostraHojeEAsAcoesNovasAparecemAoRecarregar() throws Exception {
         linhas.add(uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", "ls"));
