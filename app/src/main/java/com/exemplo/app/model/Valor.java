@@ -1,38 +1,144 @@
 package com.exemplo.app.model;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Lê o valor de um nome: uma palavra ou uma lista. */
+/** Lê o segredo que começa numa posição. Só diz onde ele termina quando não há dúvida; senão, é {@link Faixa#TUDO}. */
 final class Valor {
 
-    private static final Pattern OBJETO = Pattern.compile("\\{\\s*+(?:}|" + Letras.ASPAS + "[^\"'`\\n]{0,200}+[\"'`]\\s{0,20}+:)");
-    private static final Pattern CREDENCIAIS = Pattern.compile("[\\w.-]*?credential", Pattern.CASE_INSENSITIVE);
-    /** Em JSON sem espaços, o que vem depois da lista é outro campo: {@code ["x"]},"nome":1}. */
-    private static final Pattern OUTRO_CAMPO = Pattern.compile("[)\\]}]*+,[\\s\"'`\\\\{\\[]");
+    private static final String LETRA = "\\$\\{\\w{1,60}+}|[^\\s&;|,<>\"'`\\\\()\\[\\]{}";
+    /** Até um espaço, com a pontuação da frase antes dele, ou até "&&" e "||". Em "ab;cd", o ";" pode ser da senha. */
+    private static final Pattern SOLTO = Pattern.compile("(?<valor>(?:" + LETRA + "])*+)"
+            + "(?:[)\\]}.:;,&|<>]*+(?=\\s|\\z)|[)\\]}]*+(?=&&|\\|\\|))");
+    /** Num caminho, a barra encerra o segredo: o que vem depois é o nome de outra pasta. */
+    private static final Pattern NUM_CAMINHO = Pattern.compile("(?<valor>(?:" + LETRA + "/])*+)(?=/|\\z)");
+    private static final Pattern DEPOIS_DAS_ASPAS = Pattern.compile("[)\\]}]*+(?:[\\s;&|<>]|\\z|[.,:!?]++(?:\\s|\\z))");
+    /** Em JSON sem espaços, depois da vírgula vem outro campo: {@code "x","nome":}. */
+    private static final Pattern OUTRO_CAMPO = Pattern.compile("[)\\]}]*+,[\"'{]");
+    /** Depois das aspas que já estavam abertas, o texto acaba ou vem outra coisa. Colado, seria o resto do valor. */
+    private static final Pattern FIM_DO_TEXTO = Pattern.compile("(?:\\\\*+[\"'`])*+(?:[\\s,;:.)\\]}&|<>]|\\\\++[nrt]|\\z)");
+    private static final Pattern VAZIO = Pattern.compile("(?:(\\\\*+[\"'`])\\1|\\[\\s*+]|\\(\\s*+\\)|\\{\\s*+})" + FIM_DO_TEXTO);
+    private static final Pattern NADA = Pattern.compile("(?:\\s|\\\\++[nrt])*+\\z");
+    /** As das aspas, e as quebras de linha escritas com letras, como em {@code printf "Senha:\n"}. */
+    private static final Pattern BARRAS = Pattern.compile("(?:\\\\++[nrt])*+\\\\*+");
+    private static final Pattern MAIS_DE_UM = Pattern.compile("[&;|,<>\\\\]");
+    /** Entre estas aspas há um comando, que se lê como se estivesse solto. */
+    private static final Pattern RODA_COMANDO = Pattern.compile("(?<![\\w.-])(?:ba|da|z|k)?sh[ \\t]++(?:-\\w++[ \\t]++){0,3}?-\\w*c[ \\t]++$");
+    /** {@code -e "}, {@code --set="} e {@code X="}. Em {@code su -c "}, pode ser um comando. */
+    private static final Pattern RECEBE_UM_VALOR = Pattern.compile("(?:=|(?<!\\S)-(?:-[\\w-]++|\\w*[\\w&&[^c]])[ \\t]++)$");
+    private static final int ANTES = 80;
 
-    private final Letras letras;
-    private final Palavras palavras;
-    private final Listas listas;
-    /** O fim do último objeto lido: os que estão dentro dele já foram vistos. */
-    private int objetoAte;
+    private final String texto;
+    private final Aspas aspas;
+    private final boolean caminho;
 
-    Valor(Letras letras, Palavras palavras) {
-        this.letras = letras;
-        this.palavras = palavras;
-        this.listas = new Listas(letras, palavras);
+    Valor(String texto, boolean caminho) {
+        this.texto = texto;
+        this.aspas = new Aspas(texto);
+        this.caminho = caminho;
     }
 
-    Faixa le(int nome, int inicio, AspasAbertas fora, Marcas marcas) {
-        // Só "credentials" costuma dar nome a um objeto com dados comuns. Dele somem os valores compridos, com letra e número.
-        if (letras.comeca(OBJETO, inicio) && letras.comeca(CREDENCIAIS, nome)) {
-            objetoAte = inicio < objetoAte ? objetoAte : listas.fim(inicio, fora, marcas);
-            return new Faixa(inicio, inicio);
+    /** @param palavra onde começa a palavra que tem o nome do valor */
+    Faixa le(int palavra, int inicio) {
+        aspas.ate(inicio);
+        if (comeca(VAZIO, inicio) && (aspas.abriu() >= 0 || !coladoEmAspas(inicio + 2))) {
+            return Faixa.nada(inicio);
         }
-        int fimDaLista = listas.fim(inicio, fora, marcas);
-        if (fimDaLista < 0) {
-            return palavras.le(inicio, fora);
+        int depoisDasBarras = fim(BARRAS, inicio);
+        boolean comBarras = depoisDasBarras > inicio;
+        if (!Aspas.aspas(letra(depoisDasBarras))) {
+            return aspas.abriu() < 0 ? solto(inicio) : entreAspas(palavra, inicio);
         }
-        // O que parece lista pode ser só o começo da senha: "{abc}&x".
-        return new Faixa(inicio, letras.comeca(OUTRO_CAMPO, fimDaLista) ? fimDaLista : palavras.le(fimDaLista, fimDaLista, fora).fim());
+        if (aspas.fecha(depoisDasBarras)) {
+            return comeca(FIM_DO_TEXTO, depoisDasBarras + 1) ? Faixa.nada(inicio) : Faixa.TUDO;
+        }
+        return comBarras ? Faixa.TUDO : comAspas(inicio);
+    }
+
+    /** Em {@code ""'x'}, o terminal junta os dois pedaços. */
+    private boolean coladoEmAspas(int posicao) {
+        return Aspas.aspas(letra(posicao));
+    }
+
+    private Faixa solto(int inicio) {
+        Matcher solto = (caminho ? NUM_CAMINHO : SOLTO).matcher(texto).region(inicio, texto.length());
+        return solto.lookingAt() ? semPonto(inicio, solto.end("valor")) : Faixa.TUDO;
+    }
+
+    private Faixa comAspas(int abre) {
+        int fecha = aspas.fechamento(abre);
+        if (!acabaEm(abre, fecha)) {
+            return Faixa.TUDO;
+        }
+        return comeca(NADA, abre + 1, fecha) ? Faixa.nada(fecha) : new Faixa(abre + 1, fecha);
+    }
+
+    /** Se nada vem colado depois das aspas: em {@code "abc"def}, o terminal junta os dois pedaços. */
+    private boolean acabaEm(int abre, int fecha) {
+        return fecha >= 0
+                && (comeca(DEPOIS_DAS_ASPAS, fecha + 1) || depoisDeDoisPontos(abre) && comeca(OUTRO_CAMPO, fecha + 1));
+    }
+
+    private boolean depoisDeDoisPontos(int inicio) {
+        int i = inicio;
+        while (i > 0 && Character.isWhitespace(letra(i - 1))) {
+            i--;
+        }
+        return letra(i - 1) == ':';
+    }
+
+    /** O nome e o valor estão entre as mesmas aspas. Com um espaço depois, só não há dúvida se elas guardam um valor só. */
+    private Faixa entreAspas(int palavra, int inicio) {
+        int fecha = aspas.fechamento(aspas.abriu());
+        int limite = fecha < 0 ? texto.length() : fecha;
+        Matcher solto = SOLTO.matcher(texto).region(inicio, limite);
+        if (comeca(NADA, inicio, limite)) {
+            return Faixa.nada(inicio);
+        }
+        if (!solto.lookingAt() || !acabaEm(aspas.abriu(), fecha)) {
+            return Faixa.TUDO;
+        }
+        Faixa valor = semPonto(inicio, solto.end("valor"));
+        if (valor.vazia() || comeca(NADA, solto.end(), limite) || antesDasAspas(RODA_COMANDO)) {
+            return valor;
+        }
+        return guardamUmSo(palavra, new Faixa(inicio, limite)) ? new Faixa(inicio, limite) : Faixa.TUDO;
+    }
+
+    private boolean guardamUmSo(int palavra, Faixa conteudo) {
+        return palavra == aspas.abriu() + 1 && (letra(palavra) == '-' || antesDasAspas(RECEBE_UM_VALOR))
+                && !MAIS_DE_UM.matcher(texto).region(conteudo.inicio(), conteudo.fim()).find();
+    }
+
+    private boolean antesDasAspas(Pattern padrao) {
+        return padrao.matcher(texto.substring(Math.max(0, aspas.abriu() - ANTES), aspas.abriu())).find();
+    }
+
+    /** O ponto do fim é da frase. */
+    private Faixa semPonto(int inicio, int fim) {
+        int i = fim;
+        while (i > inicio && (letra(i - 1) == '.' || letra(i - 1) == ':')) {
+            i--;
+        }
+        return new Faixa(inicio, i);
+    }
+
+    /** Fora do texto, toda letra é uma quebra de linha. */
+    char letra(int posicao) {
+        return posicao >= 0 && posicao < texto.length() ? texto.charAt(posicao) : '\n';
+    }
+
+    boolean comeca(Pattern padrao, int inicio) {
+        return fim(padrao, inicio) >= 0;
+    }
+
+    private boolean comeca(Pattern padrao, int inicio, int limite) {
+        return padrao.matcher(texto).region(inicio, limite).lookingAt();
+    }
+
+    /** Onde termina o que o padrão aceita a partir dali, ou -1 se não aceita nada. */
+    int fim(Pattern padrao, int inicio) {
+        Matcher achado = padrao.matcher(texto).region(inicio, texto.length()).useTransparentBounds(true);
+        return achado.lookingAt() ? achado.end() : -1;
     }
 }

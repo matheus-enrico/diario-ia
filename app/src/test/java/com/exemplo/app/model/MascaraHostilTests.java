@@ -74,9 +74,15 @@ class MascaraHostilTests {
         for (String pedaco : hostis) {
             casos.add(new Caso(pedaco, () -> pedaco.repeat(QUATRO_MB / pedaco.length())));
         }
-        for (String pedaco : List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "(", "{", "]", ",", "a\n", "&rm ", "{\"")) {
-            for (String comeco : List.of("senha=", "senha=\"", "senha: [\"", "\"senha=")) {
+        for (String pedaco : List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "(", "{", "]", ",", "a\n", "&rm ", "{\"",
+                "pwd", "pwd=", "pwd ")) {
+            for (String comeco : List.of("senha=", "pwd=", "senha=\"", "senha: [\"", "\"senha=")) {
                 casos.add(new Caso(comeco + pedaco, () -> comeco + pedaco.repeat(QUATRO_MB / pedaco.length())));
+            }
+        }
+        for (String pedaco : List.of(" ", "\n", "\\n", "\\\n", "'\\''", "\\\"", "${a}", "\"\"", "a1b2c3d4 ", "pwd:, ", "a}")) {
+            for (String comeco : List.of("pwd:", "\"pwd:", "--pwd ", "\"pwd\"", "curl -u ", "credential={\"a\":", "://a:")) {
+                casos.add(new Caso(comeco + pedaco, () -> comeco + pedaco.repeat(QUATRO_MB / pedaco.length()) + ":@"));
             }
         }
         confereEmParalelo(casos);

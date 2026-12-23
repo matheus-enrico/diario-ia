@@ -2,11 +2,9 @@ package com.exemplo.app.model;
 
 import java.util.BitSet;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * As letras de um texto que são segredo. Marca posições, e não valores: em "--password ana /home/ana", só o primeiro "ana"
@@ -15,66 +13,44 @@ import java.util.stream.Stream;
 final class Marcas {
 
     static final String OCULTO = "[OCULTO]";
-    private static final Pattern ITEM = Pattern.compile("[^\\s,;&|\"'`\\[\\](){}]++");
-    private static final List<Pattern> COMECOS = Stream.of("[^\\s]", "(?!&[\\w.%-]{1,40}+=)[^\\s]", "[^\\s&]", "[^\\s&;]",
-            "[^\\s&;,\"'`)}\\]]")
-            .map(letra -> Pattern.compile("(?:(?:bearer|basic)\\s++)?+((?:" + letra + ")++)", Pattern.CASE_INSENSITIVE)).toList();
-    private static final Pattern LINHA_DE_CHAVE = Pattern.compile("(?:\\\\[nr]|\\s)([\\w+/=-]++)");
-    private static final int MAIOR_COMECO = 10_000;
+    private static final Pattern PALAVRA = Pattern.compile("(?:\\\\[nr])*+([^\\s\\\\]++)|\\\\");
+    private static final Pattern PEDACO = Pattern.compile("[^\\s\"'`,:{}\\\\]{8,}+");
     private static final int COMPRIDO = 8;
-    private static final int MAIS_VALORES = 50;
+    private static final int MAIS_VALORES = 100;
 
     private final String texto;
     private final BitSet secretas = new BitSet();
     private final Set<String> compridos = new LinkedHashSet<>();
+    private boolean tudo;
 
     Marcas(String texto) {
         this.texto = texto;
     }
 
     void marca(Faixa valor) {
-        if (valor.vazia()) {
-            return;
-        }
-        secretas.set(valor.inicio(), valor.fim());
-        if ("[({".indexOf(texto.charAt(valor.inicio())) >= 0) {
-            guardaItens(valor);
-        } else {
+        if (valor.equals(Faixa.TUDO)) {
+            tudo = true;
+        } else if (!valor.vazia()) {
+            secretas.set(valor.inicio(), valor.fim());
             guardaSeComprido(valor);
-            guardaComeco(valor);
+            guardaPalavras(valor);
         }
     }
 
-    /**
-     * Às vezes se esconde mais do que o segredo, como em "x&nome=ana": o que pode se repetir é só o "x". Como a senha também
-     * pode ter um "&" ou uma ",", cada jeito de cortar vale.
-     */
-    void guardaComeco(Faixa valor) {
-        for (Pattern comeco : COMECOS) {
-            Matcher item = comeco.matcher(texto).region(valor.inicio(), Math.min(valor.fim(), valor.inicio() + MAIOR_COMECO));
-            if (item.lookingAt()) {
-                guardaSeComprido(new Faixa(item.start(1), item.end(1)));
+    /** O segredo pode se repetir só em parte: sem o "Bearer" de antes, ou uma linha de uma chave sem as outras. */
+    private void guardaPalavras(Faixa valor) {
+        Matcher palavra = PALAVRA.matcher(texto).region(valor.inicio(), valor.fim());
+        while (!tudo && palavra.find()) {
+            if (palavra.group(1) != null) {
+                guardaSeComprido(new Faixa(palavra.start(1), palavra.end(1)));
             }
         }
     }
 
-    /** As linhas de uma chave são compridas e podem aparecer sem o começo e o fim dela. */
-    void guardaLinhas(Faixa bloco) {
-        Matcher linha = LINHA_DE_CHAVE.matcher(texto).region(bloco.inicio(), bloco.fim());
-        while (compridos.size() < MAIS_VALORES && linha.find()) {
-            guardaSeComprido(new Faixa(linha.start(1), linha.end(1)));
-        }
-    }
-
-    /** Numa lista, o segredo que pode se repetir é cada item, e não ela inteira. Os que têm espaço, quem a lê já guardou. */
-    private void guardaItens(Faixa lista) {
-        Matcher item = ITEM.matcher(texto).region(lista.inicio(), lista.fim());
-        while (compridos.size() < MAIS_VALORES && item.find()) {
-            guardaSeComprido(new Faixa(item.start(), item.end()));
-        }
-    }
-
-    /** Um valor comprido, com letra e número, dificilmente é outra coisa: é segredo onde quer que se repita. */
+    /**
+     * Um valor comprido, com letra e número, dificilmente é outra coisa: é segredo onde quer que se repita. Procurar cada um
+     * custa uma volta pelo texto: com valores demais, some tudo.
+     */
     void guardaSeComprido(Faixa valor) {
         int inicio = valor.inicio();
         int fim = valor.fim();
@@ -84,17 +60,20 @@ final class Marcas {
         while (fim > inicio && !Character.isLetterOrDigit(texto.charAt(fim - 1))) {
             fim--;
         }
-        if (fim - inicio < COMPRIDO || compridos.size() == MAIS_VALORES) {
-            return;
-        }
-        String miolo = texto.substring(inicio, fim);
-        if (miolo.chars().anyMatch(Character::isLetter) && miolo.chars().anyMatch(Character::isDigit)) {
-            compridos.add(miolo);
+        if (comprido(texto, inicio, fim)) {
+            compridos.add(texto.substring(inicio, fim));
+            tudo |= compridos.size() > MAIS_VALORES;
         }
     }
 
-    void marcaRepeticoes() {
-        compridos.forEach(this::marcaRepeticoes);
+    private static boolean comprido(String texto, int inicio, int fim) {
+        return fim - inicio >= COMPRIDO && texto.subSequence(inicio, fim).chars().anyMatch(Character::isLetter)
+                && texto.subSequence(inicio, fim).chars().anyMatch(Character::isDigit);
+    }
+
+    static boolean temComprido(String texto, Faixa onde) {
+        return PEDACO.matcher(texto).region(onde.inicio(), onde.fim()).results()
+                .anyMatch(pedaco -> comprido(texto, pedaco.start(), pedaco.end()));
     }
 
     /** Busca que nunca volta atrás no texto (Knuth-Morris-Pratt): a comum trava com valor e texto quase iguais. */
@@ -132,15 +111,15 @@ final class Marcas {
         return recuos;
     }
 
-    /** As de uma segunda leitura do mesmo texto: o que uma das duas esconde fica escondido. */
-    void junta(Marcas outras) {
-        secretas.or(outras.secretas);
-    }
-
+    /** O texto que se pode guardar. */
     String aplica() {
-        if (secretas.isEmpty()) {
+        if (!tudo && secretas.isEmpty()) {
             return texto;
         }
+        if (tudo || TextoDificil.dificil(texto)) {
+            return OCULTO;
+        }
+        compridos.forEach(this::marcaRepeticoes);
         StringBuilder limpo = new StringBuilder();
         int copiado = 0;
         for (int inicio = secretas.nextSetBit(0); inicio >= 0; inicio = secretas.nextSetBit(copiado)) {

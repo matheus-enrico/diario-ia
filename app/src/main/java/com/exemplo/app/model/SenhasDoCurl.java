@@ -6,76 +6,76 @@ import java.util.regex.Pattern;
 /** Acha a senha que o curl recebe junto do nome da pessoa, na opção "-u" ou "--user". */
 final class SenhasDoCurl {
 
-    private static final Pattern CURL = Pattern.compile("(?=[-cCdp])(?<![^\\s;&|(/\\\\\"'`,\\[])(?:(?<curl>(?i:curl(?:\\.exe)?)(?![\\w.-]))"
-            + "|(?<outro>(?:docker|podman)(?=\\s))|(?<opcao>-[a-tv-zA-TV-Z0-9#]*+[uU]|--(?:proxy-)?+user(?![\\w-])))");
-    private static final Pattern ANTES_DO_COMANDO = Pattern.compile("(?:sudo|time|exec|env)");
+    /** O docker também tem "-u", sem segredo: "docker run -u 1000:1000". Só conta onde um comando pode começar. */
+    private static final Pattern CURL = Pattern.compile("(?:(?<![^\\s;&|(/\\\\\"'`,\\[{])|(?<=\\\\[nrt]))"
+            + "(?:(?<curl>(?i:curl(?:\\.exe)?)(?![\\w.-]))|(?<opcao>-[a-tv-zA-TV-Z0-9#]*+[uU]|--(?:proxy-)?+user(?![\\w-])))"
+            + "|[;&|(\\n][ \\t]*+(?:(?:sudo|time|exec|env|then|do|else)[ \\t]++)?+(?<outro>docker|podman)(?=\\s)");
+    private static final Pattern PESSOA_E_GRUPO = Pattern.compile("\\\\*+[\"']?+(?:\\d++|\\$\\(id -u\\)|\\$\\w++):(?:\\d++|\\$\\(id -g\\)|\\$\\w++)"
+            + "(?=[\\s\"'\\\\]|\\z)");
+    private static final int SEM_CURL = -2;
 
-    private final Letras letras;
-    private final Palavras palavras;
-    private final Argumentos argumentos;
-    private final AspasAbertas abertas;
+    private final String texto;
+    private final Valor valor;
+    private final Argumento argumento;
+    private final Aspas aspas;
+    private final int ultimoSinal;
+    private final boolean aspasConfusas;
+    private int aspasDoCurl = SEM_CURL;
+    private boolean talvezDocker;
 
-    SenhasDoCurl(Letras letras, Palavras palavras) {
-        this.letras = letras;
-        this.palavras = palavras;
-        this.argumentos = new Argumentos(letras, palavras);
-        this.abertas = new AspasAbertas(letras);
+    SenhasDoCurl(String texto, boolean caminho) {
+        this.texto = texto;
+        this.valor = new Valor(texto, caminho);
+        this.argumento = new Argumento(valor);
+        this.aspas = new Aspas(texto);
+        this.ultimoSinal = texto.lastIndexOf(':');
+        this.aspasConfusas = TextoDificil.aspasConfusas(texto);
     }
 
     void marca(Marcas marcas) {
-        Matcher achado = CURL.matcher(letras.texto());
-        int aspasDoCurl = -1;
+        Matcher achado = CURL.matcher(texto);
         int i = 0;
-        while (achado.find(i)) {
+        while (i <= texto.length() && achado.find(i)) {
             i = achado.end();
-            int aspas = abertas.ate(achado.start()).quantas();
-            // Dentro de aspas que abriram depois do curl, "curl" e "; docker" são só um texto que ele recebe.
-            boolean argumento = aspasDoCurl >= 0 && aspas > aspasDoCurl;
-            if (achado.group("opcao") != null) {
-                i = aspasDoCurl < 0 ? i : Math.max(i, marcaSenha(achado.start(), i, marcas));
-            } else if (!argumento && achado.group("curl") != null) {
-                aspasDoCurl = aspas;
-            } else if (!argumento && comecaComando(achado.start())) {
-                aspasDoCurl = -1;
+            if (achado.group("curl") != null) {
+                aspasDoCurl = aspasDoCurl == SEM_CURL ? aspas.ate(achado.start()).abriu() : aspasDoCurl;
+            } else if (achado.group("outro") != null) {
+                outroComando(achado.start("outro"));
+            } else if (aspasDoCurl != SEM_CURL) {
+                Faixa senha = senha(achado.start(), i);
+                marcas.marca(senha);
+                i = Math.max(i, senha.fim());
             }
         }
     }
 
-    /** O docker também tem "-u", sem segredo: "docker run -u 1000:1000". Só conta onde um comando pode começar. */
-    private boolean comecaComando(int programa) {
-        int i = letras.espacosAntes(programa);
-        int palavra = i;
-        while (Character.isLetter(letras.letra(palavra - 1)) && i - palavra < 5) {
-            palavra--;
+    /** Dentro de aspas que abriram depois do curl, "; docker" é só um texto que ele recebe. */
+    private void outroComando(int inicio) {
+        int abriu = aspas.ate(inicio).abriu();
+        if (aspasConfusas) {
+            talvezDocker = true;
+        } else if (abriu == Aspas.NENHUMA || abriu == aspasDoCurl) {
+            aspasDoCurl = SEM_CURL;
         }
-        if (letras.fim(ANTES_DO_COMANDO, palavra) == i) {
-            i = letras.espacosAntes(palavra);
-        }
-        return ";&|(\n".indexOf(letras.letra(i - 1)) >= 0 && letras.letra(i - 2) != '\\';
     }
 
-    /** Devolve até onde o texto já foi visto. */
-    private int marcaSenha(int inicio, int fim, Marcas marcas) {
-        int fimEntreAspas = argumentos.fimEntreAspas(inicio, abertas);
-        int seguinte = argumentos.seguinte(inicio, fim, abertas);
-        Faixa palavra;
-        int inicioDaPessoa = -1;
-        if (seguinte < 0 && fimEntreAspas > fim) {
-            palavra = new Faixa(fim, fimEntreAspas);
-        } else {
-            int pessoa = seguinte < 0 ? (letras.letra(fim) == '=' ? fim + 1 : fim) : seguinte;
-            inicioDaPessoa = pessoa;
-            abertas.ate(pessoa);
-            palavra = seguinte < 0 ? palavras.le(pessoa, abertas) : argumentos.le(pessoa, fim, abertas);
+    private Faixa senha(int opcao, int fim) {
+        // Sem ":" dali em diante não há senha, e ler o resto do texto a cada opção travaria.
+        if (ultimoSinal < fim) {
+            return Faixa.nada(fim);
         }
-        int sinal = letras.texto().indexOf(':', palavra.inicio(), Math.max(palavra.inicio(), palavra.fim()));
-        if (sinal < 0) {
-            return palavra.fim();
+        int seguinte = argumento.seguinte(opcao, fim);
+        int colada = valor.letra(fim) == '=' ? fim + 1 : fim;
+        int inicio = seguinte == Argumento.NENHUM ? colada : seguinte;
+        int fimDoGrupo = talvezDocker ? valor.fim(PESSOA_E_GRUPO, inicio) : -1;
+        if (fimDoGrupo >= 0) {
+            return Faixa.nada(fimDoGrupo);
         }
-        // Em {ana:"x y"} e {"ana":"x y"}, as aspas abrem depois da pessoa. Em {"ana:x y"}, a palavra já terminou certa.
-        boolean senhaComAspas = palavra.inicio() == inicioDaPessoa || letras.aspa(sinal - 1) != null;
-        Faixa senha = senhaComAspas ? palavras.le(sinal + 1, abertas) : new Faixa(sinal + 1, palavra.fim());
-        marcas.marca(senha);
-        return Math.max(palavra.fim(), senha.fim());
+        Faixa pessoa = valor.le(opcao, inicio);
+        if (pessoa.equals(Faixa.TUDO)) {
+            return pessoa;
+        }
+        int sinal = texto.indexOf(':', pessoa.inicio(), pessoa.fim());
+        return sinal < 0 ? Faixa.nada(pessoa.fim()) : new Faixa(sinal + 1, pessoa.fim());
     }
 }

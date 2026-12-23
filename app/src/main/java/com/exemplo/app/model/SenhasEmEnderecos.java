@@ -12,18 +12,19 @@ final class SenhasEmEnderecos {
     /** Com uma barra só também: é como o endereço fica quando chega no lugar de um caminho de arquivo. */
     private static final Pattern PESSOA = Pattern.compile(":/{1,2}+[^\\s/:?#\"'`<>]*+:");
 
-    private final Letras letras;
-    private final AspasAbertas abertas;
+    private final String texto;
+    private final Aspas aspas;
     private int fimDoEndereco;
     private int ultimaArroba = -1;
+    private int primeirasAspas;
 
-    SenhasEmEnderecos(Letras letras) {
-        this.letras = letras;
-        this.abertas = new AspasAbertas(letras);
+    SenhasEmEnderecos(String texto) {
+        this.texto = texto;
+        this.aspas = new Aspas(texto);
     }
 
     void marca(Marcas marcas) {
-        Matcher pessoa = PESSOA.matcher(letras.texto());
+        Matcher pessoa = PESSOA.matcher(texto);
         int i = 0;
         while (pessoa.find(i)) {
             i = pessoa.end();
@@ -31,9 +32,9 @@ final class SenhasEmEnderecos {
                 percorre(i);
             }
             if (ultimaArroba > i) {
-                marcas.marca(new Faixa(i, ultimaArroba));
+                marcas.marca(primeirasAspas < ultimaArroba ? Faixa.TUDO : new Faixa(i, ultimaArroba));
                 // Pode haver outra arroba no caminho, depois do servidor: a senha que se repete é só a parte antes da primeira.
-                marcas.guardaSeComprido(new Faixa(i, letras.texto().indexOf('@', i)));
+                marcas.guardaSeComprido(new Faixa(i, texto.indexOf('@', i)));
                 i = ultimaArroba;
             }
         }
@@ -41,23 +42,27 @@ final class SenhasEmEnderecos {
 
     /** O endereço vai até um espaço ou até as aspas em volta dele. Outras aspas podem ser da senha. */
     private void percorre(int inicio) {
-        abertas.ate(inicio);
+        int abriu = aspas.ate(inicio).abriu();
         ultimaArroba = -1;
+        primeirasAspas = texto.length();
         int i = inicio;
-        while (!termina(i)) {
-            ultimaArroba = letras.letra(i) == '@' ? i : ultimaArroba;
-            Aspa aspa = letras.aspa(i);
-            i = aspa == null ? i + Math.max(1, letras.barras(i)) : aspa.fim();
+        while (i < texto.length() && !termina(i, abriu)) {
+            char letra = texto.charAt(i);
+            ultimaArroba = letra == '@' ? i : ultimaArroba;
+            primeirasAspas = letra == '\\' || Aspas.aspas(letra) ? Math.min(primeirasAspas, i) : primeirasAspas;
+            i++;
         }
         fimDoEndereco = i;
     }
 
-    private boolean termina(int i) {
-        char letra = letras.letra(i);
-        if (letra == '\\' || Aspa.aspas(letra)) {
-            Aspa aspa = letras.aspa(i);
-            return aspa != null && abertas.encerra(aspa);
-        }
-        return Character.isWhitespace(letra) || abertas.nenhuma() && (letra == '<' || letra == '>');
+    private boolean termina(int i, int abriu) {
+        char letra = texto.charAt(i);
+        return Character.isWhitespace(letra)
+                || (abriu < 0 ? letra == '<' || letra == '>' : letra == texto.charAt(abriu) && !continua(i + 1));
+    }
+
+    /** Em {@code 'abc'\''def'}, o terminal junta o que vem colado depois das aspas. */
+    private boolean continua(int i) {
+        return i < texto.length() && (Character.isLetterOrDigit(texto.charAt(i)) || "\\$\"'`".indexOf(texto.charAt(i)) >= 0);
     }
 }

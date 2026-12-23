@@ -7,7 +7,7 @@ import com.exemplo.app.TesteDoDiario;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Erros achados na revisão da #7, nas combinações exigidas em docs/DECISOES.md. O ⏎ é a quebra de linha. */
+/** Erros achados na revisão da #7, em combinações que agora somem inteiras, como diz docs/DECISOES.md. O ⏎ é a quebra de linha. */
 class RevisaoDaMascaraTests extends TesteDoDiario {
 
     private static final String LOJA = "/home/ana/loja-api";
@@ -21,7 +21,7 @@ class RevisaoDaMascaraTests extends TesteDoDiario {
             "if true; then⏎    echo '- senha: |⏎    V' > a.yml⏎fi",
             "if true; then⏎    echo '- senhas:⏎  - V' > a.yml⏎fi"})
     void yamlEntreAspasEmLinhaRecuadaNaoVaza(String comando) throws Exception {
-        assertThat(guardado(comando.replace("V", "Inventado" + "91abc"))).doesNotContain("Inventado" + "91abc");
+        assertThat(guardado(comando.replace("V", "Inventado" + "91abc"))).isEqualTo("[OCULTO]");
     }
 
     @ParameterizedTest
@@ -33,8 +33,8 @@ class RevisaoDaMascaraTests extends TesteDoDiario {
             "sh -c \"PASSWORD=ab\\\\\\\"cd && mvn test\"",
             "sh -c \"mysql --password ab\\\\\\\"cd loja; mvn test\"",
             "bash -lc \"curl -u ana:ab\\\\\\\"cd x; mvn test\""})
-    void valorSemAspasComAspaNoMeioNaoEngoleOComandoSeguinte(String comando) throws Exception {
-        assertThat(guardado(comando)).contains("mvn test").doesNotContain("ab\\", "cd ");
+    void valorSemAspasComAspaNoMeioEscondeOTextoInteiro(String comando) throws Exception {
+        assertThat(guardado(comando)).isEqualTo("[OCULTO]");
     }
 
     private String guardado(String comando) throws Exception {

@@ -18,25 +18,21 @@ class MascaraTests {
     /** No exemplo, V é o segredo. */
     @ParameterizedTest
     @ValueSource(strings = {
-            "senha=V", "password=V", "passwd=V", "pwd=V", "secret=V", "token=V", "api_key=V", "apikey=V", "access_key=V",
-            "private_key=V", "client_secret=V", "credential=V", "credentials: V", "X-Api-Key: V", "apiKey: V",
-            "DB_PASSWORD=V", "export Minha_Senha_Nova=V", "spring.datasource.password=V", "token.github=V",
-            "password:V", "password: V", "password = V", "password=\"V\"", "password='V'", "password: `V`",
-            "{\"password\": \"V\"}", "{\"password\":\"V\",\"nome\":\"ana\"}", "{'senha': 'V'}", "{\"token\":\n  \"V\"}",
-            "curl -d \"{\\\"password\\\":\\\"V\\\"}\" x", "config[\"password\"] = \"V\"", "{password:V, nome:ana}",
-            "--password V", "--password=V", "--token=V", "--token \"V\"", "--db-password 'V' --user ana", "--password \\\n  V",
-            "curl -u ana:V https://x.exemplo", "curl -u 'ana:V' x", "/usr/bin/curl -sSu ana:V x", "curl -uana:V x",
-            "curl --user ana:V x", "curl --user=ana:V x", "curl -H 'a: b; c' -u ana:V x",
-            "Authorization: Bearer V", "authorization: Basic V", "curl -H \"Authorization: Bearer V\" x",
-            "{\"Authorization\": \"Bearer V\"}", "{\"Authorization\":\"Bearer V\",\"nome\":\"ana\"}", "Authorization: V",
-            "https://pessoa:V@servidor", "postgresql://pessoa:V@servidor:5432/loja", "redis://:V@servidor", "https:/pessoa:V@servidor",
-            "https://x.exemplo/?token=V nome=ana", "Server=x;Password=V; User Id=ana", "(token=V)", "a senha: V.",
-            "`token=V`, e segue",
+            "senha=V", "password=V", "passwd=V", "pwd=V", "secret=V", "token=V", "api_key=V", "apikey=V", "access_key=V", "private_key=V",
+            "client_secret=V", "credential=V", "credentials: V", "X-Api-Key: V", "apiKey: V", "DB_PASSWORD=V",
+            "export Minha_Senha_Nova=V", "spring.datasource.password=V", "token.github=V", "password:V", "password: V", "password = V",
+            "password=\"V\"", "password='V'", "password: `V`", "{\"password\": \"V\"}", "{\"password\":\"V\",\"nome\":\"ana\"}",
+            "{'senha': 'V'}", "{\"token\":\n  \"V\"}", "config[\"password\"] = \"V\"", "{password:V, nome:ana}", "--password V",
+            "--password=V", "--token=V", "--token \"V\"", "--db-password 'V' --user ana", "--password \\\n  V",
+            "curl -u ana:V https://x.exemplo", "curl -u 'ana:V' x", "/usr/bin/curl -sSu ana:V x", "curl -uana:V x", "curl --user ana:V x",
+            "curl --user=ana:V x", "curl -H 'a: b; c' -u ana:V x", "Authorization: Bearer V", "authorization: Basic V",
+            "curl -H \"Authorization: Bearer V\" x", "{\"Authorization\": \"Bearer V\"}",
+            "{\"Authorization\":\"Bearer V\",\"nome\":\"ana\"}", "Authorization: V", "https://pessoa:V@servidor",
+            "postgresql://pessoa:V@servidor:5432/loja", "redis://:V@servidor", "https:/pessoa:V@servidor",
+            "https://x.exemplo/?token=V nome=ana", "Server=x;Password=V; User Id=ana", "(token=V)", "a senha: V.", "`token=V`, e segue",
             "{\"token.github\": \"V\"}", "{\"password.db\": \"V\"}", "password.prod: V", "password.prod:V", "token.produção = V",
-            "senha[prod]=V", "--password.novo V ls", "[\"mysql\", \"--password\", \"V\"]",
-            "curl -d \"usa docker para subir\" -u ana:V x", "curl x && docker run y; curl -u ana:V x",
-            "sh -c \"curl -u \\\"ana:V\\\" x\"", "curl -u \\\n  ana:V x", "curl -u \"ana maria:V\" x", "curl -u \"ana\":V x",
-            "[\"curl\", \"-u\", \"ana:V\"]", "PASSWORD=\"V\"; ls", "sh -c \"mysql --password=\\\"V\\\" && ls\""})
+            "senha[prod]=V", "--password.novo V ls", "curl -d \"usa docker para subir\" -u ana:V x",
+            "curl x && docker run y; curl -u ana:V x", "curl -u \\\n  ana:V x", "curl -u \"ana maria:V\" x", "PASSWORD=\"V\"; ls"})
     void escondeCadaForma(String forma) {
         for (String segredo : new String[] {"Inventado77xyz", "ana", "x/y+z=="}) {
             if (!forma.contains(":/") || !segredo.contains("/")) {
@@ -84,7 +80,9 @@ class MascaraTests {
             String comeco = tracos + "BEGIN " + tipo + "PRIVATE" + " KEY" + tracos + "\nlinha1\nlinha2\n";
             String fim = tracos + "END " + tipo + "PRIVATE" + " KEY" + tracos;
             assertThat(esconde("echo '" + comeco + fim + "' > a")).isEqualTo("echo '" + O + "' > a");
-            assertThat(esconde("echo '" + comeco + "resto")).isEqualTo("echo '" + O);
+            assertThat(esconde("cat " + comeco + "resto")).isEqualTo("cat " + O);
+            // As aspas não fecham: não há certeza de onde a chave termina.
+            assertThat(esconde("echo '" + comeco + "resto")).isEqualTo(O);
         }
         String publica = tracos + "BEGIN PUBLIC KEY" + tracos + "\nlinha1\n";
         assertThat(esconde(publica)).isEqualTo(publica);
@@ -111,16 +109,7 @@ class MascaraTests {
     void valorComprido() {
         assertThat(esconde("--password Inventado77 && mysql -pInventado77; echo Inventado77x"))
                 .isEqualTo("--password [OCULTO] && mysql -p[OCULTO]; echo [OCULTO]x");
-        assertThat(esconde("tokens: [1, \"Inventado77\"]; echo Inventado77 1")).isEqualTo("tokens: [OCULTO]; echo [OCULTO] 1");
         assertThat(esconde("echo Inventado77 && TOKEN=Inventado77; ls")).isEqualTo("echo [OCULTO] && TOKEN=[OCULTO]; ls");
-    }
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
-            "TOKENS=(\"Inventado77xyz\" \"Outro88abc\") && echo Inventado77xyz Outro88abc # TOKENS=[OCULTO] && echo [OCULTO] [OCULTO]",
-            "{\"tokens\": {\"Inventado77xyz\", \"Outro88abc\"}} && echo Inventado77xyz # {\"tokens\": [OCULTO]} && echo [OCULTO]"})
-    void valorCompridoEmListaComParentesesOuChavesEscondeRepeticoes(String cru, String esperado) {
-        assertThat(esconde(cru)).isEqualTo(esperado);
     }
 
     @ParameterizedTest
@@ -143,10 +132,48 @@ class MascaraTests {
         assertThat(esconde(cru)).isEqualTo(esperado);
     }
 
-    @Test
-    void blocoYamlComComentarioNaIndicacaoEscondeOValor() {
-        assertThat(esconde("password: | # segredo\n  Inventado77xyz\nnome: ana"))
-                .isEqualTo("password: | # segredo\n  [OCULTO]\nnome: ana");
+    /** Aspas dentro de aspas ou escapadas, YAML de várias linhas e lista: não se tenta entender, some o texto inteiro. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "curl -d \"{\\\"password\\\":\\\"V\\\"}\" x", "[\"mysql\", \"--password\", \"V\"]", "sh -c \"curl -u \\\"ana:V\\\" x\"",
+            "curl -u \"ana\":V x", "[\"curl\", \"-u\", \"ana:V\"]", "sh -c \"mysql --password=\\\"V\\\" && ls\"",
+            "sh -c \"mysql \\\"--password\\\" \\\"V\\\" loja\"", "[mysql, --password, V, loja]", "args:\n  - --password\n  - V\n  - loja",
+            "curl -u ana:\"V\" x", "curl -u \"ana\":\"V\" x", "[curl, -u, ana:V, x]", "args:\n  - curl\n  - -u\n  - ana:V",
+            "curl -d \"x\\\\\" -d \";docker \" -u ana:V x", "curl -d 'x\\' -d ';docker ' -u ana:V x",
+            "curl -d \"it's\" -d '; docker ' -u ana:V x", "sh -c 'curl -d \"; docker x\" -u \"ana:V\"' && ls", "([password]=V [b]=c)",
+            "tokens:\n  - V\n  - \"V\"\nnome: ana", "password: |\n  V\nnome: ana", "X=\"$(curl -u \"ana:V\" x)\" ls",
+            "x.setHeader(\"Authorization\", \"Bearer V\")", "{\"env\": [\"TOKEN=V W\", \"X=1\"]}", "curl -d \"nome=ana&senha=V W\" x",
+            "- --password⏎- V W⏎- c", "- TOKEN=V W⏎- b", "password:⏎  V W⏎⏎  V⏎nome: ana", "tokens:⏎- \"V⏎ W\"⏎nome: ana",
+            "X=\"$(cat <<F⏎tokens:⏎  - \"V\"⏎  - W⏎F⏎)\" ls", "(\"Authorization\",⏎  \"Bearer V\")",
+            "TOKENS=(\"\" \"V 77xyz a\"); echo V 77xyz a", "echo \" senha=V W\" ls", "password: | # segredo\n  V\nnome: ana",
+            "password: | # token=abc\n  V\nnome: ana", "password: # abc\n  V\nnome: ana",
+            "{\"tokens\": [\"V\", \"def\"], \"nome\": \"ana\"}", "tokens: [\n  \"V\",\n  \"def\",\n", "tokens: [1, \"V\"]; echo V 1",
+            "psql 'postgresql://ana:V'\\''W@servidor/loja'", "sh -c 'psql \"postgresql://ana:V'\\''W@servidor/loja\"'",
+            "curl 'https://ana:V'\\''W@servidor/api'", "sh -c 'curl -u \"ana:V'\\''W\" https://x.exemplo'",
+            "sh -c 'echo \"{\\\"password\\\": \\\"V'\\''W\\\"}\"'", "sh -c 'password=\"V\\\"resto\" && ls'",
+            "sh -c \"password=\\\"V\\\\\\\"resto\\\" && ls\"", "sh -c 'SENHA=\"V\" && mvn test' && echo V",
+            "sh -c \"SENHA=\\\"V\\\" && mvn test\" && echo V", "senha=\"V def\nmvn test", "{\"senha\":\nV}", "password=ab\" cd\" ls",
+            "TOKENS=(\"V\" \"Outro88abc\") && echo V Outro88abc", "{\"tokens\": {\"V\", \"Outro88abc\"}} && echo V"})
+    void textoDificilComSegredoSomeInteiro(String forma) {
+        for (String segredo : new String[] {"Inventado77xyz", "zeca"}) {
+            assertThat(esconde(forma.replace("⏎", "\n").replace("V", segredo).replace("W", "def"))).as(segredo).isEqualTo(O);
+        }
+    }
+
+    /** O que vem colado pode ser o resto do segredo ou outra coisa, e nada diz qual dos dois. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "password=\"abc\\\"resto\" ls", "password='abc\\'resto' ls", "password=\"abc\\\\\" ls", "password=\"abc\"'resto' ls",
+            "password=ab\"c\\\" d\"ef ls", "password=\"abc\"\"d\\\" e\" ls", "password=\"abc\"\\$x ls", "password='abc\\' ls",
+            "password=\"abc\\\\\\\" d\" ls", "password=ab\"cd", "curl -uana:abc,d:e x", "password=ab\"c d\"ef ls", "password=ab\\ cd ls",
+            "password=ab&cd", "password=ab;cd", "senha: ab;cd|ef&gh e segue", "SENHA=abc;rm -rf x", "SENHA=abc;python3 x.py",
+            "SENHA=abc|sh -x", "password=\"abc sem fim", "password=\"abc\\\"def\\\"ghi\" && ls", "password=ab\"cd; rm -rf x",
+            "password=ab&xy; ls", "password=ab;xy && ls", "password=ab&xy && ls", "password=ab;xy ls", "password=ab|xy | sh -x",
+            "senha: abc;rm -rf x", "password=\"abc\"-resto ls", "password={!@%abc} ls", "password={\"abc ls", "password=[abc ls",
+            "password='a'\\''b c' ls", "password={abc123}", "password={abc", "'https://ana:abc\"d@servidor' ls",
+            "\"postgresql://ana:abc'd@servidor/loja\" ls"})
+    void semCertezaDeOndeOSegredoTerminaSomeOTextoInteiro(String cru) {
+        assertThat(esconde(cru)).isEqualTo(O);
     }
 
     @Test
@@ -160,85 +187,28 @@ class MascaraTests {
 
     @ParameterizedTest
     @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
-            "password=\"abc\\\"resto\" ls # password=\"[OCULTO]\" ls",
-            "password='abc\\'resto' ls # password='[OCULTO]' ls",
-            "password=\"abc\\\\\" ls # password=\"[OCULTO]\" ls",
             "password=\"abc && x; y\" ls # password=\"[OCULTO]\" ls",
-            "password=\"abc\"'resto' ls # password=\"[OCULTO]' ls",
-            "password=ab\"c\\\" d\"ef ls # password=[OCULTO] ls",
-            "password=\"abc\"\"d\\\" e\" ls # password=\"[OCULTO]\" ls",
-            "password=\"abc\"\\$x ls # password=\"[OCULTO] ls",
-            "password='abc\\' ls # password='[OCULTO]' ls",
-            "password=\"abc\\\\\\\" d\" ls # password=\"[OCULTO]\" ls",
             "echo \"senha=\" && ls \"a b\" # echo \"senha=\" && ls \"a b\"",
-            "password=ab\"cd # password=[OCULTO]",
-            "curl -uana:abc,d:e x # curl -uana:[OCULTO] x",
-            "password=ab\"c d\"ef ls # password=[OCULTO] ls",
-            "password=ab\\ cd ls # password=[OCULTO] ls",
-            "password=ab&cd # password=[OCULTO]",
-            "password=ab;cd # password=[OCULTO]",
-            "senha: ab;cd|ef&gh e segue # senha: [OCULTO] e segue",
             "SENHA=abc; rm -rf x # SENHA=[OCULTO]; rm -rf x",
-            "SENHA=abc;rm -rf x # SENHA=[OCULTO];rm -rf x",
-            "SENHA=abc;python3 x.py # SENHA=[OCULTO];python3 x.py",
             "SENHA=abc && mvn test # SENHA=[OCULTO] && mvn test",
             "SENHA=abc&&mvn test # SENHA=[OCULTO]&&mvn test",
             "SENHA=abc||ls # SENHA=[OCULTO]||ls",
             "SENHA=abc & ls # SENHA=[OCULTO] & ls",
-            "SENHA=abc|sh -x # SENHA=[OCULTO]|sh -x",
             "echo \"senha=abc\"; ls # echo \"senha=[OCULTO]\"; ls",
-            "password=\"abc sem fim # password=\"[OCULTO]",
-            "password=\"abc\\\"def\\\"ghi\" && ls # password=\"[OCULTO]\" && ls",
-            "password=ab\"cd; rm -rf x # password=[OCULTO]; rm -rf x",
-            "password=ab&xy; ls # password=[OCULTO]; ls",
-            "password=ab;xy && ls # password=[OCULTO] && ls",
-            "password=ab&xy && ls # password=[OCULTO] && ls",
-            "password=ab;xy ls # password=[OCULTO] ls",
-            "password=ab|xy | sh -x # password=[OCULTO] | sh -x",
-            "senha: abc;rm -rf x # senha: [OCULTO];rm -rf x",
             "echo \"senha=abc\";meu-comando x # echo \"senha=[OCULTO]\";meu-comando x",
-            "password=\"abc\"-resto ls # password=\"[OCULTO] ls",
-            "password={!@%abc} ls # password=[OCULTO] ls",
-            "password={\"abc ls # password=[OCULTO] ls",
-            "password=[abc ls # password=[OCULTO] ls",
-            "password='a'\\''b c' ls # password='[OCULTO]' ls",
-            "https://ana:a@b/c@servidor/x ls # https://ana:[OCULTO]@servidor/x ls",
-            "password={abc123} # password=[OCULTO]",
-            "password={abc # password=[OCULTO]"})
+            "https://ana:a@b/c@servidor/x ls # https://ana:[OCULTO]@servidor/x ls"})
     void escondeOValorInteiroSemEngolirOComandoSeguinte(String cru, String esperado) {
         assertThat(esconde(cru)).isEqualTo(esperado);
     }
 
-    /**
-     * O mesmo trecho pede respostas diferentes conforme as aspas que já estavam abertas antes dele: nenhum padrão que olhe só
-     * em volta da forma acerta os dois lados.
-     */
-    @ParameterizedTest
-    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
-            "password=ab\" cd\" ls # password=[OCULTO]\" ls # password=[OCULTO]\" cd\" ls",
-            "curl -d \"; docker \" -"
-                    + "u ana:abc x # curl -d \"; docker \" -"
-                    + "u ana:[OCULTO] x # curl -d \"; docker \" -"
-                    + "u ana:abc x"})
-    void asAspasDeForaMudamOndeOSegredoTermina(String trecho, String sozinho, String depoisDeAspas) {
-        assertThat(esconde(trecho)).isEqualTo(sozinho);
-        assertThat(esconde("echo \"" + trecho)).isEqualTo("echo \"" + depoisDeAspas);
-    }
-
     /** Pôr aspas numa palavra não muda o que o terminal entende dela. */
     @ParameterizedTest
-    @ValueSource(strings = {"mysql \"--password\" \"V\" loja", "mysql '--password' V loja", "mysql \"--password=V\" loja",
-            "sh -c \"mysql \\\"--password\\\" \\\"V\\\" loja\"", "terraform -password V x", "[mysql, --password, V, loja]",
-            "args:\n  - --password\n  - V\n  - loja", "args:\n  - \"-u\"\n  - x",
-            "curl \"-u\" \"ana:V\" x", "curl '-u' ana:V x", "curl -4u ana:V x", "curl -s6u ana:V x", "curl \"-uana:V\" x",
-            "curl \"--user=ana:V\" x", "curl -u ana:\"V\" x", "curl -u'ana:V' x", "curl -u \"ana\":\"V\" x", "[curl, -u, ana:V, x]",
-            "args:\n  - curl\n  - -u\n  - ana:V", "curl -d \"x\\\\\" -d \";docker \" -u ana:V x", "curl -d 'x\\' -d ';docker ' -u ana:V x",
-            "curl -d \"it's\" -d '; docker ' -u ana:V x", "sh -c 'curl -d \"; docker x\" -u \"ana:V\"' && ls",
-            "cfg[token]=V", "cfg['token'] = V", "cfg[token][0]=V", "cfg[token].novo: V", "([password]=V [b]=c)",
-            "tokens:\n  - V\n  - \"V\"\nnome: ana", "password: |\n  V\nnome: ana", "\"Senha do banco\": \"V\"",
-            "X=\"$(curl -u \"ana:V\" x)\" ls", "token[]=V x", "?a%5Btoken%5D=V x", "TOKEN ?= V",
-            "x.setHeader(\"Authorization\", \"Bearer V\")", "curl.exe -u ana:V x", "curl -H \"X-Api-Key: V\" x",
-            "docker run -e \"SENHA=V\" x", "psql \"postgresql://ana:V@servidor/loja\""})
+    @ValueSource(strings = {
+            "mysql \"--password\" \"V\" loja", "mysql '--password' V loja", "mysql \"--password=V\" loja", "terraform -password V x",
+            "args:\n  - \"-u\"\n  - x", "curl \"-u\" \"ana:V\" x", "curl '-u' ana:V x", "curl -4u ana:V x", "curl -s6u ana:V x",
+            "curl \"-uana:V\" x", "curl \"--user=ana:V\" x", "curl -u'ana:V' x", "cfg[token]=V", "cfg['token'] = V", "cfg[token][0]=V",
+            "cfg[token].novo: V", "\"Senha do banco\": \"V\"", "token[]=V x", "?a%5Btoken%5D=V x", "TOKEN ?= V", "curl.exe -u ana:V x",
+            "curl -H \"X-Api-Key: V\" x", "docker run -e \"SENHA=V\" x", "psql \"postgresql://ana:V@servidor/loja\""})
     void asAspasDaPalavraNaoMudamOSegredo(String forma) {
         for (String segredo : new String[] {"Inventado77xyz", "zeca"}) {
             assertThat(esconde(forma.replace("V", segredo))).as(segredo).isEqualTo(forma.replace("V", O));
@@ -246,10 +216,9 @@ class MascaraTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"mysql \"--password=V W\" loja", "{\"env\": [\"TOKEN=V W\", \"X=1\"]}",
-            "docker run -e \"SENHA=V W\" x", "curl -H \"X-Api-Key: V W\" x",
-            "curl \"-" + "uana:V W\" x", "curl -H 'Authorization: Outro V W' x", "curl -" + "u 'ana:V W' x",
-            "curl -d \"nome=ana&senha=V W\" x"})
+    @ValueSource(strings = {
+            "mysql \"--password=V W\" loja", "docker run -e \"SENHA=V W\" x", "curl -H \"X-Api-Key: V W\" x", "curl \"-" + "uana:V W\" x",
+            "curl -H 'Authorization: Outro V W' x", "curl -" + "u 'ana:V W' x"})
     void naPalavraEntreAspasOSegredoTemEspacos(String forma) {
         String esperado = forma.replace("Outro V", "V").replace("V W", O);
         assertThat(esconde(forma.replace("V", "abc").replace("W", "def"))).isEqualTo(esperado);
@@ -262,8 +231,6 @@ class MascaraTests {
             "postgresql://ana:123/abc@servidor:5432/loja # postgresql://ana:[OCULTO]@servidor:5432/loja",
             "https://ana:123/abc@servidor/api # https://ana:[OCULTO]@servidor/api",
             "https://ana:8080/abc@servidor.exemplo/api # https://ana:[OCULTO]@servidor.exemplo/api",
-            "'https://ana:abc\"d@servidor' ls # 'https://ana:[OCULTO]@servidor' ls",
-            "\"postgresql://ana:abc'd@servidor/loja\" ls # \"postgresql://ana:[OCULTO]@servidor/loja\" ls",
             "{\"a\":\"http://localhost:8080/@x/y\",\"b\":\"c@d\"} # {\"a\":\"http://localhost:[OCULTO]@x/y\",\"b\":\"c@d\"}",
             "http://a.exemplo:3000/@x/y@1.2.3 # http://a.exemplo:[OCULTO]@1.2.3",
             "https://servidor:8080/a@b # https://servidor:[OCULTO]@b",
@@ -272,45 +239,25 @@ class MascaraTests {
         assertThat(esconde(cru)).isEqualTo(esperado);
     }
 
-    @Test
-    void aspasSemFimEscondemSoAPropriaLinha() {
-        assertThat(esconde("senha=\"abc def\nmvn test")).isEqualTo("senha=\"[OCULTO]\nmvn test");
-    }
-
-    @Test
-    void listaDeSegredosEEscondidaInteira() {
-        assertThat(esconde("{\"tokens\": [\"abc\", \"def\"], \"nome\": \"ana\"}"))
-                .isEqualTo("{\"tokens\": [OCULTO], \"nome\": \"ana\"}");
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"[\n  \"abc\",\n  \"def\"\n]", "[\"a]b\", \"def\"]", "['a]b', ['def'], 'ghi']", "[{\"nome\": \"x\"}, \"def\"]",
-            "[abc, def]", "[]", "(\"a b\" \"def\")", "(abc def)", "{\"a b\", \"def\"}"})
-    void listaEEscondidaAteOColcheteQueAFecha(String lista) {
-        String esperado = "{\"tokens\": [OCULTO], \"nome\": \"ana\"}";
-        assertThat(esconde("{\"tokens\": " + lista + ", \"nome\": \"ana\"}")).isEqualTo(esperado);
-    }
-
-    @Test
-    void listaCompridaOuSemFimNaoDeixaNadaAMostra() {
-        String comprida = "[" + "\"abc\", ".repeat(20_000) + "\"def\"]";
-        assertThat(esconde("tokens: " + comprida + "\nls")).isEqualTo("tokens: [OCULTO]\nls");
-        assertThat(esconde("tokens: [\n  \"abc\",\n  \"def\",\n")).isEqualTo("tokens: [OCULTO]");
+            "[abc, def]", "(\"a b\" \"def\")", "(abc def)", "{\"a b\", \"def\"}"})
+    void listaDeSegredosSomeComOTextoInteiroESemItensNaoMuda(String lista) {
+        assertThat(esconde("{\"tokens\": " + lista + ", \"nome\": \"ana\"}")).isEqualTo(O);
+        assertThat(esconde("{\"tokens\": [], \"nome\": \"ana\"}")).isEqualTo("{\"tokens\": [], \"nome\": \"ana\"}");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"[123, \"V\"]", "[true, \"V\"]", "[null, \"V\"]", "[1,2,\"V\"]", "[a, \"V\"]"})
-    void listaQueComecaSemAspasEEscondidaInteira(String lista) {
-        assertThat(esconde("{\"tokens\": " + lista.replace("V", "Inventado77xyz") + ", \"nome\": \"ana\"}"))
-                .isEqualTo("{\"tokens\": [OCULTO], \"nome\": \"ana\"}");
+    void listaQueComecaSemAspasSomeComOTextoInteiro(String lista) {
+        assertThat(esconde("{\"tokens\": " + lista.replace("V", "Inventado77xyz") + ", \"nome\": \"ana\"}")).isEqualTo(O);
     }
 
     @Test
-    void listaCompridaQueComecaPorNumeroNaoVazaOSegredoNoFim() {
-        String segredo = "Inventado77xyz";
-        String comprida = "[" + "1, ".repeat(400) + "\"" + segredo + "\"]";
-
-        assertThat(esconde("tokens: " + comprida + "\nls")).isEqualTo("tokens: [OCULTO]\nls");
+    void listaCompridaSomeComOTextoInteiro() {
+        for (String comeco : new String[] {"1, ".repeat(400), "\"abc\", ".repeat(20_000)}) {
+            assertThat(esconde("tokens: [" + comeco + "\"Inventado77xyz\"]\nls")).isEqualTo(O);
+        }
     }
 
     @ParameterizedTest
@@ -347,14 +294,6 @@ class MascaraTests {
     /** Cada um destes já vazou, ou quase, quando a máscara abria exceção para o que parecia comum. O ⏎ é a quebra de linha. */
     @ParameterizedTest
     @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
-            "- --password⏎- V W⏎- c # - --password⏎- O⏎- c",
-            "- TOKEN=V W⏎- b # - TOKEN=O⏎- b",
-            "password:⏎  V W⏎⏎  V⏎nome: ana # password:⏎  O⏎⏎  O⏎nome: ana",
-            "tokens:⏎- \"V⏎ W\"⏎nome: ana # tokens:⏎- \"O\"⏎nome: ana",
-            "X=\"$(cat <<F⏎tokens:⏎  - \"V\"⏎  - W⏎F⏎)\" ls # X=\"$(cat <<F⏎tokens:⏎  - \"O\"⏎  - O⏎F⏎)\" ls",
-            "(\"Authorization\",⏎  \"Bearer V\") # (\"Authorization\",⏎  \"Bearer O\")",
-            "TOKENS=(\"\" \"V 77xyz a\"); echo V 77xyz a # TOKENS=O; echo O",
-            "echo \" senha=V W\" ls # echo \" senha=O\" ls",
             "curl -d \"usa curl\" -d \"; docker \" -u ana:V x # curl -d \"usa curl\" -d \"; docker \" -u ana:O x",
             "curl -d docker -u ana:V x # curl -d docker -u ana:O x",
             "C:/bin\\curl.exe -u ana:V x # C:/bin\\curl.exe -u ana:O x",
@@ -362,37 +301,6 @@ class MascaraTests {
     void escondeAteAFronteiraCerta(String cru, String esperado) {
         String texto = cru.replace("⏎", "\n").replace("V", "abc").replace("W", "def");
         assertThat(esconde(texto)).isEqualTo(esperado.replace("⏎", "\n").replaceAll("\\bO\\b", O));
-    }
-
-    /** O comentário depois de "|" fica à vista só se não puder trazer outro segredo. */
-    @Test
-    void segredoNoComentarioDoBlocoTambemSome() {
-        assertThat(esconde("password: | # token=abc\n  def\nnome: ana")).isEqualTo("password: | " + O + "\n  " + O + "\nnome: ana");
-        assertThat(esconde("password: # abc\n  def\nnome: ana")).isEqualTo("password: " + O + "\n  " + O + "\nnome: ana");
-    }
-
-    /** Aspas simples escapadas no terminal ({@code '\''}) não encerram o texto nem o segredo. */
-    @ParameterizedTest
-    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
-            "psql 'postgresql://ana:V'\\''W@servidor/loja' # psql 'postgresql://ana:[OCULTO]@servidor/loja'",
-            "sh -c 'psql \"postgresql://ana:V'\\''W@servidor/loja\"' # sh -c 'psql \"postgresql://ana:[OCULTO]@servidor/loja\"'",
-            "curl 'https://ana:V'\\''W@servidor/api' # curl 'https://ana:[OCULTO]@servidor/api'",
-            "sh -c 'curl -u \"ana:V'\\''W\" https://x.exemplo' # sh -c 'curl -u \"ana:[OCULTO]\" https://x.exemplo'",
-            "sh -c 'echo \"{\\\"password\\\": \\\"V'\\''W\\\"}\"' # sh -c 'echo \"{\\\"password\\\": \\\"[OCULTO]\\\"}\"'"})
-    void aspaSimplesEscapadaNoShellNaoVazaOSegredo(String cru, String esperado) {
-        assertThat(esconde(cru.replace("V", "abc").replace("W", "def"))).isEqualTo(esperado);
-    }
-
-    @Test
-    void segredoEntreAspasNoComecoDeOutroComandoNaoEngoleOProximoNemVazaRepeticao() {
-        assertThat(esconde("sh -c 'password=\"abc\\\"resto\" && ls'"))
-                .isEqualTo("sh -c 'password=\"[OCULTO]\" && ls'");
-        assertThat(esconde("sh -c \"password=\\\"abc\\\\\\\"resto\\\" && ls\""))
-                .isEqualTo("sh -c \"password=\\\"[OCULTO]\\\" && ls\"");
-        assertThat(esconde("sh -c 'PASSWORD=\"" + SEGREDO + "\" && mvn test' && echo " + SEGREDO))
-                .isEqualTo("sh -c 'PASSWORD=\"[OCULTO]\" && mvn test' && echo [OCULTO]");
-        assertThat(esconde("sh -c \"PASSWORD=\\\"" + SEGREDO + "\\\" && mvn test\" && echo " + SEGREDO))
-                .isEqualTo("sh -c \"PASSWORD=\\\"[OCULTO]\\\" && mvn test\" && echo [OCULTO]");
     }
 
     @Test

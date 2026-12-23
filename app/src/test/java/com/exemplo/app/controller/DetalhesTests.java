@@ -72,6 +72,26 @@ class DetalhesTests extends TesteDoDiario {
                 List.of("14:00 criou sucesso", "14:02 alterou sucesso"), List.of("14:01 alterou sucesso"));
     }
 
+    /** O texto some, mas a ação não: a linha, a conta e o resultado saem do valor cru. */
+    @Test
+    void acaoEscondidaPorInteiroContinuaNaLinhaCertaComResultado() throws Exception {
+        String senha = "Inventado" + "91abc";
+        escreve("s1.jsonl",
+                uso("s1", LOJA, hora("14:00"), "toolu_1", "Bash", "command", "echo '{\"password\": \"" + senha + "\"}' > a.json"),
+                falhou("s1", hora("14:01"), "toolu_1"),
+                uso("s1", LOJA, hora("14:02"), "toolu_2", "Edit", "file_path", LOJA + "/a/senha='" + senha + "'x"),
+                deuCerto("s1", hora("14:02"), "toolu_2"),
+                uso("s1", LOJA, hora("14:03"), "toolu_3", "Edit", "file_path", LOJA + "/b/senha='" + senha + "'x"),
+                deuCerto("s1", hora("14:03"), "toolu_3"));
+        rodada.executa();
+
+        assertThat(detalhes("loja-api", "Rodou 1 outro comando").textos("acao"))
+                .containsExactly("14:00 outro comando [OCULTO] falha");
+        PaginaLida arquivos = detalhes("loja-api", "Alterou 2 arquivos");
+        assertThat(arquivos.textos("quantidade")).containsExactly("2 arquivos");
+        assertThat(arquivos.textos("item", "alvo")).containsExactly(List.of("[OCULTO]"), List.of("[OCULTO]"));
+    }
+
     @Test
     void sitesSaemAgrupadosESoComOEnderecoDoSite() throws Exception {
         escreve("s1.jsonl",

@@ -67,7 +67,7 @@ Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquem
 - Site conta mesmo se o acesso falhou: o SPEC só exige sucesso para arquivos.
 - A linha do último tipo diz "Rodou 3 outros comandos".
 - Dia só com ações recusadas ou alterações que falharam diz "Nada deste dia entrou no resumo" e continua na navegação.
-- Comando desconhecido colado depois de um segredo sem aspas (`SENHA=abc;meu-script x`) é escondido junto: pode ser parte do segredo.
+- Coisa colada depois de um segredo sem aspas (`SENHA=abc;meu-script x`, `?token=abc&x=1`) pode ser parte dele: some o texto inteiro.
 
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
