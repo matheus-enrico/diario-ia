@@ -172,6 +172,18 @@ class MascaraTests {
         }
     }
 
+    /** Separadas, as palavras são curtas demais para sumir na repetição; o valor inteiro, não. */
+    @Test
+    void segredoDePalavrasCurtasSomeInteiroOndeSeRepete() {
+        assertThat(esconde("password=\"ana 1234\" && echo \"ana 1234\"")).isEqualTo("password=\"[OCULTO]\" && echo \"[OCULTO]\"");
+    }
+
+    /** O terminal junta as aspas vazias com o que vem colado, mesmo que comece com um espaço. */
+    @Test
+    void aspasVaziasColadasEmOutrasNaoSaoValorVazio() {
+        assertThat(esconde("password=\"\"' ana 1234' ls")).isEqualTo(O);
+    }
+
     @Test
     void valorComprido() {
         assertThat(esconde("--password Inventado77 && mysql -pInventado77; echo Inventado77x"))
