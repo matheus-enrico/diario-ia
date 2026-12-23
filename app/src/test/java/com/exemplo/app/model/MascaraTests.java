@@ -369,4 +369,16 @@ class MascaraTests {
         assertThat(esconde("password: | # token=abc\n  def\nnome: ana")).isEqualTo("password: | " + O + "\n  " + O + "\nnome: ana");
         assertThat(esconde("password: # abc\n  def\nnome: ana")).isEqualTo("password: " + O + "\n  " + O + "\nnome: ana");
     }
+
+    /** Aspas simples escapadas no terminal ({@code '\''}) não encerram o texto nem o segredo. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "psql 'postgresql://ana:V'\\''W@servidor/loja' # psql 'postgresql://ana:[OCULTO]@servidor/loja'",
+            "sh -c 'psql \"postgresql://ana:V'\\''W@servidor/loja\"' # sh -c 'psql \"postgresql://ana:[OCULTO]@servidor/loja\"'",
+            "curl 'https://ana:V'\\''W@servidor/api' # curl 'https://ana:[OCULTO]@servidor/api'",
+            "sh -c 'curl -u \"ana:V'\\''W\" https://x.exemplo' # sh -c 'curl -u \"ana:[OCULTO]\" https://x.exemplo'",
+            "sh -c 'echo \"{\\\"password\\\": \\\"V'\\''W\\\"}\"' # sh -c 'echo \"{\\\"password\\\": \\\"[OCULTO]\\\"}\"'"})
+    void aspaSimplesEscapadaNoShellNaoVazaOSegredo(String cru, String esperado) {
+        assertThat(esconde(cru.replace("V", "abc").replace("W", "def"))).isEqualTo(esperado);
+    }
 }
