@@ -44,6 +44,33 @@ class ArquivosComDefeitoTests extends TesteDoDiario {
         assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
     }
 
+    @Test
+    void atalhoParaDentroDaPropriaPastaTambemNaoESeguido() throws Exception {
+        Path dentro = escreve("dentro/s1.jsonl", acao("s1", "loja-api"));
+        Files.createSymbolicLink(ENTRADA.resolve("atalho-interno.jsonl"), dentro);
+        Files.createSymbolicLink(ENTRADA.resolve("pasta-interna"), dentro.getParent());
+
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
+        assertThat(banco.sql("SELECT count(*) FROM arquivo_lido").query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void arquivoQueSomeDepoisDeAchadoNaoImpedeOsOutros(CapturedOutput saida) throws Exception {
+        Path some = escreve("a.jsonl", acao("s1", "sumiu"));
+        escreve("b.jsonl", acao("s2", "loja-api"));
+        PastaDeRegistros registros = new PastaDeRegistros(ENTRADA);
+        List<Registro> achados = registros.registros().registros();
+        Files.delete(some);
+
+        assertThatThrownBy(() -> registros.le(achados.getFirst(), PosicaoLida.inicio(achados.getFirst().chave())))
+                .isInstanceOf(IOException.class);
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
+    }
+
     /** Entre achar os arquivos e abrir cada um passa tempo: alguém pode trocar o que já foi conferido. */
     @Test
     void oQueFoiTrocadoDepoisDeAchadoTambemNaoELido() throws Exception {

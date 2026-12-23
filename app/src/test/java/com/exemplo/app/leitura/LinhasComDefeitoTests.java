@@ -4,6 +4,9 @@ import static com.exemplo.app.Linhas.acoes;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.exemplo.app.TesteDoDiario;
+import com.exemplo.app.client.claudecode.PastaDeRegistros;
+import com.exemplo.app.client.claudecode.Registro;
+import com.exemplo.app.model.PosicaoLida;
 import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
 import java.nio.ByteBuffer;
@@ -45,7 +48,10 @@ class LinhasComDefeitoTests extends TesteDoDiario {
                 comContent("null"),
                 comContent("7"),
                 acao("sem_content").replaceFirst(",\"content\":.*$", "}}"),
-                acao("sem_message").replaceFirst(",\"message\":.*$", "}"));
+                acao("sem_message").replaceFirst(",\"message\":.*$", "}"),
+                acao("user_content_objeto").replace("\"type\":\"assistant\"", "\"type\":\"user\"")
+                        .replaceFirst("\"content\":.*$", "\"content\":{\"bloco\":1}}}"),
+                acao("timestamp_objeto").replace("\"" + HORA + "\"", "{}"));
         List<String> linhas = new ArrayList<>(List.of(acao("toolu_antes")));
         linhas.addAll(estragadas);
         linhas.add(acao("toolu_depois"));
@@ -69,6 +75,19 @@ class LinhasComDefeitoTests extends TesteDoDiario {
 
         assertThat(projetosNaPagina()).isEmpty();
         assertThat(banco.sql("SELECT count(*) FROM sessao").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void blocosEValoresInesperadosEmCamposOpcionaisNaoDerrubamALeitura() throws Exception {
+        escreve("s1.jsonl",
+                comContent("[{\"type\":{}},{\"type\":[]},{\"type\":7},null,7,\"texto\",[]]"),
+                acao("isSidechain_lista").replace("\"isSidechain\":false", "\"isSidechain\":[]"),
+                acao("isSidechain_texto").replace("\"isSidechain\":false", "\"isSidechain\":\"nao\""),
+                acao("toolu_depois"));
+
+        rodada.executa();
+
+        assertThat(codigos()).containsExactly("isSidechain_lista", "isSidechain_texto", "toolu_depois");
     }
 
     @Test
@@ -135,6 +154,58 @@ class LinhasComDefeitoTests extends TesteDoDiario {
 
         assertThat(codigos()).containsExactly("toolu_antes", "toolu_depois");
         assertThat(linhas(saida, "arquivo s1.jsonl, linha 2")).isEqualTo(1);
+    }
+
+    @Test
+    void linhaEstragadaNoSegundoLoteMostraONumeroRealNoArquivo(CapturedOutput saida) throws Exception {
+        List<String> linhas = new ArrayList<>();
+        for (int i = 1; i <= 501; i++) {
+            linhas.add(acao("toolu_" + i));
+        }
+        linhas.add("isto nao e json");
+        linhas.add(acao("toolu_503"));
+        escreve("s1.jsonl", linhas.toArray(String[]::new));
+
+        rodada.executa();
+
+        assertThat(banco.sql("SELECT count(*) FROM acao").query(Integer.class).single()).isEqualTo(502);
+        assertThat(linhas(saida, "arquivo s1.jsonl, linha 502")).isEqualTo(1);
+        assertThat(linhas(saida, "arquivo s1.jsonl")).isEqualTo(1);
+    }
+
+    @Test
+    void linhaDe4MbComAcentosELida() throws Exception {
+        String linha = acao("toolu_acentos");
+        String acentos = "ã".repeat((4 * MB - linha.length()) / 2);
+        escreve("s1.jsonl", linha.replace("mvn test", acentos), acao("toolu_depois"));
+
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("loja-api 2 ações");
+    }
+
+    @Test
+    void leituraParaNoLimiteDeLinhasSemLerOQueNaoVaiUsar() throws Exception {
+        List<String> linhas = new ArrayList<>();
+        for (int i = 1; i <= 500; i++) {
+            linhas.add(acao("toolu_" + i));
+        }
+        String grande = comTamanho("toolu_extra", 1024);
+        for (int i = 0; i < 4500; i++) {
+            linhas.add(grande.replace("toolu_extra", "toolu_extra_" + i));
+        }
+        escreve("s1.jsonl", linhas.toArray(String[]::new));
+
+        PastaDeRegistros registros = new PastaDeRegistros(ENTRADA);
+        Registro registro = registros.registros().registros().getFirst();
+        ThreadMXBean memoria = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        long antes = memoria.getCurrentThreadAllocatedBytes();
+        var trecho = registros.le(registro, PosicaoLida.inicio(registro.chave()));
+        long usados = memoria.getCurrentThreadAllocatedBytes() - antes;
+
+        assertThat(trecho.linhas()).hasSize(500);
+        // Com o estrago (|| em vez de &&), o laço lê os 4 MB extras inteiros antes de parar.
+        assertThat(usados).isLessThan(5L * MB);
     }
 
     private static String acao(String codigo) {

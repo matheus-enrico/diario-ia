@@ -16,7 +16,7 @@ class PaginasTests extends TesteDoDiario {
 
     @Test
     void rotaQueNaoExisteMostraPaginaPropria() throws Exception {
-        Resposta resposta = pede("GET", "/nao-existe", DAQUI);
+        Resposta resposta = pede("GET", "/nao-existe", DAQUI, "Accept-Language: en-US");
 
         assertThat(resposta.codigo()).isEqualTo(404);
         confereErro(resposta, "Página não encontrada");
@@ -58,7 +58,8 @@ class PaginasTests extends TesteDoDiario {
     }
 
     private static void confereErro(Resposta resposta, String titulo) {
-        assertThat(resposta.corpo()).contains("<h1>" + titulo + "</h1>", "href=\"/\"", "</html>")
+        assertThat(resposta.corpo()).contains("<title>" + titulo + " - Diário de IA</title>",
+                "<h1>" + titulo + "</h1>", "href=\"/\"", "</html>")
                 .doesNotContainIgnoringCase("exception", "detalhe técnico", "sql", "com.exemplo", "org.", "tomcat",
                         "whitelabel", "acao");
         assertThat(resposta.cabecalhos().get("Content-Language")).containsExactly("pt-BR");

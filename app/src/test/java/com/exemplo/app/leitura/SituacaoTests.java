@@ -95,6 +95,43 @@ class SituacaoTests extends TesteDoDiario {
         assertThat(pagina()).contains("Nenhuma ação encontrada nos registros.").doesNotContain("A pasta de registros");
     }
 
+    @Test
+    void pastaQueEArquivoComumDizQueNaoExiste() throws Exception {
+        Path arquivo = Files.writeString(lugar.resolve("nao-e-pasta.txt"), "conteudo");
+        try (ConfigurableApplicationContext programa = SpringApplication.run(AppApplication.class,
+                "--PASTA_ENTRADA=" + arquivo, "--SQLITE_ARQUIVO=" + lugar.resolve("diario-arquivo.db"),
+                "--SERVER_PORT=0")) {
+            assertThat(paginaDe(programa)).contains(NAO_EXISTE, arquivo.toString()).doesNotContain(VAZIA, SEM_PERMISSAO);
+        }
+    }
+
+    @Test
+    void pastaQueEAtalhoParaPastaDeVerdadeELida() throws Exception {
+        Path real = Files.createDirectory(lugar.resolve("real"));
+        Files.writeString(real.resolve("s1.jsonl"), acao("s1") + "\n");
+        Path atalho = Files.createSymbolicLink(lugar.resolve("atalho"), real);
+        try (ConfigurableApplicationContext programa = SpringApplication.run(AppApplication.class,
+                "--PASTA_ENTRADA=" + atalho, "--SQLITE_ARQUIVO=" + lugar.resolve("diario-atalho.db"),
+                "--SERVER_PORT=0", "--diario.rodada-automatica=false")) {
+            programa.getBean(Rodada.class).executa();
+            assertThat(paginaDe(programa)).contains("loja-api", "1 ação").doesNotContain("A pasta de registros");
+        }
+    }
+
+    @Test
+    void subpastaSemPermissaoSemOutrosRegistrosDizSemPermissao() throws Exception {
+        Path sub = Files.createDirectory(ENTRADA.resolve("fechada"));
+        Files.writeString(sub.resolve("s1.jsonl"), acao("s1") + "\n");
+        Files.setPosixFilePermissions(sub, PosixFilePermissions.fromString("---------"));
+        try {
+            assumeFalse(Files.isReadable(sub), "o root abre tudo");
+            rodada.executa();
+            assertThat(pagina()).contains(SEM_PERMISSAO, ENTRADA.toString()).doesNotContain(NAO_EXISTE, VAZIA);
+        } finally {
+            Files.setPosixFilePermissions(sub, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
     private void apareceELe() throws Exception {
         escreve("s1.jsonl", acao("s1"));
         rodada.executa();
@@ -127,11 +164,39 @@ class SituacaoTests extends TesteDoDiario {
                 leitura.join(20_000);
             }
             assertThat(paginaDe(programa)).contains("77 ações").doesNotContain("Lendo registros");
+
+            // Depois da primeira leitura, novos arquivos não voltam a mostrar o andamento.
+            for (int i = 78; i <= 79; i++) {
+                Path registro = Files.writeString(entrada.resolve("s" + i + ".jsonl"), acao("s" + i) + "\n");
+                Files.setLastModifiedTime(registro,
+                        FileTime.from(Instant.parse("2026-12-01T00:00:00Z").plusSeconds(i)));
+            }
+            CountDownLatch chegouSegunda = new CountDownLatch(1);
+            CountDownLatch soltaSegunda = new CountDownLatch(1);
+            seguraNo("toolu_s79", programa.getBean("bancoDeGravacao", HikariDataSource.class), chegouSegunda,
+                    soltaSegunda);
+            Thread segunda = Thread.ofPlatform().start(programa.getBean(Rodada.class)::executa);
+            try {
+                assertThat(chegouSegunda.await(20, TimeUnit.SECONDS)).isTrue();
+                assertThat(paginaDe(programa)).doesNotContain("Lendo registros");
+            } finally {
+                soltaSegunda.countDown();
+                removeGatilho(programa.getBean("bancoDeGravacao", HikariDataSource.class));
+                segunda.join(20_000);
+            }
+            assertThat(paginaDe(programa)).contains("79 ações").doesNotContain("Lendo registros");
+        }
+    }
+
+    private static void removeGatilho(HikariDataSource banco) throws SQLException {
+        try (Connection conexao = banco.getConnection()) {
+            conexao.createStatement().execute("DROP TRIGGER IF EXISTS espera");
         }
     }
 
     private static void seguraNo(String codigo, HikariDataSource banco, CountDownLatch chegou, CountDownLatch solta)
             throws SQLException {
+        removeGatilho(banco);
         try (Connection conexao = banco.getConnection()) {
             Function.create(conexao.unwrap(SQLiteConnection.class), "segura", new Function() {
                 @Override

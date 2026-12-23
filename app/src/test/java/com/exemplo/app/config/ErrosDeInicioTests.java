@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.exemplo.app.AppApplication;
+import com.sun.management.UnixOperatingSystemMXBean;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
@@ -29,16 +31,21 @@ class ErrosDeInicioTests {
     Path lugar;
 
     @ParameterizedTest
-    @ValueSource(strings = {"abc", "70000", "-1", "''"})
+    @ValueSource(strings = {"abc", "65536", "70000", "999999", "-1", "''", "   "})
     void portaInvalidaDizOQueUsar(String porta, CapturedOutput saida) {
         naoLiga(saida, "SERVER_PORT não é uma porta. Use um número de 0 a 65535, como 8080.", "--SERVER_PORT=" + porta);
         assertThat(lugar).isEmptyDirectory();
     }
 
     @ParameterizedTest
-    @CsvSource({"PASTA_ENTRADA, está vazio", "SQLITE_ARQUIVO, está vazio"})
-    void caminhoVazioDizQualConfiguracao(String variavel, String frase, CapturedOutput saida) {
-        naoLiga(saida, variavel + " " + frase, "--" + variavel + "=");
+    @CsvSource({
+        "PASTA_ENTRADA, '', está vazio",
+        "PASTA_ENTRADA, '   ', está vazio",
+        "SQLITE_ARQUIVO, '', está vazio",
+        "SQLITE_ARQUIVO, '   ', está vazio"
+    })
+    void caminhoVazioDizQualConfiguracao(String variavel, String valor, String frase, CapturedOutput saida) {
+        naoLiga(saida, variavel + " " + frase, "--" + variavel + "=" + valor);
     }
 
     @Test
@@ -70,6 +77,14 @@ class ErrosDeInicioTests {
 
         try (ConfigurableApplicationContext primeira = liga("--SQLITE_ARQUIVO=" + banco)) {
             naoLiga(saida, "Outra cópia do programa já está usando o banco " + atalho, "--SQLITE_ARQUIVO=" + atalho);
+            long abertosAntes = ((UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean())
+                    .getOpenFileDescriptorCount();
+            for (int i = 0; i < 15; i++) {
+                assertThatThrownBy(() -> ArquivoDoBanco.reserva(atalho)).isInstanceOf(FalhaDeInicio.class);
+            }
+            long abertosDepois = ((UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean())
+                    .getOpenFileDescriptorCount();
+            assertThat(abertosDepois).isLessThanOrEqualTo(abertosAntes + 2);
             assertThat(primeira.isRunning()).isTrue();
         }
         try (ConfigurableApplicationContext depois = liga("--SQLITE_ARQUIVO=" + atalho)) {

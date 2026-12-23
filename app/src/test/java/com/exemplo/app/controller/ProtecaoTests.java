@@ -35,14 +35,20 @@ class ProtecaoTests extends TesteDoDiario {
                 recusa(pede("GET", rota, "Host: " + host), rota + " com Host " + host);
             }
             for (String origem : List.of("http://mau.exemplo", "null", "https://localhost:8080", "http://localhost",
-                    "http://localhost:8081", "http://127.0.0.1:8080", "http://localhost:8080.mau.exemplo", "")) {
+                    "http://localhost:8081", "http://127.0.0.1:8080", "http://localhost:8080/",
+                    "http://localhost:8080.mau.exemplo", "")) {
                 recusa(pede("GET", rota, "Host: localhost:8080", "Origin: " + origem), rota + " com Origin " + origem);
             }
             recusa(pede("GET", rota, "Host: localhost:8080", "Origin: http://localhost:8080",
                     "Origin: http://mau.exemplo"), rota + " com duas origens");
+            Resposta doisHosts = pede("GET", rota, "Host: localhost", "Host: mau.exemplo");
+            assertThat(doisHosts.codigo()).as(rota + " com dois hosts").isIn(400, 403);
+            assertThat(doisHosts.corpo()).as(rota + " com dois hosts").doesNotContain("loja-api");
+            recusa(pede("GET", rota, "Host: mau.exemplo", "X-Forwarded-Host: localhost"),
+                    rota + " com Host mau e X-Forwarded-Host localhost");
             recusa(pede("GET", rota), rota + " sem Host");
         }
-        for (String metodo : List.of("POST", "PUT", "DELETE", "OPTIONS", "HEAD")) {
+        for (String metodo : List.of("POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD")) {
             assertThat(pede(metodo, "/", "Host: mau.exemplo").codigo()).as(metodo).isEqualTo(403);
         }
     }
@@ -100,6 +106,8 @@ class ProtecaoTests extends TesteDoDiario {
         String consulta = "Access-Control-Request-Method: GET";
         Map<String, Resposta> respostas = new LinkedHashMap<>();
         respostas.put("200", pede("GET", "/", DAQUI));
+        respostas.put("200 HEAD", pede("HEAD", "/", DAQUI));
+        respostas.put("200 com X-Forwarded-Host", pede("GET", "/", DAQUI, "X-Forwarded-Host: mau.exemplo"));
         respostas.put("200 com Origin", pede("GET", "/", DAQUI, "Origin: http://localhost"));
         respostas.put("200 estático", pede("GET", "/estilo.css", DAQUI));
         respostas.put("200 OPTIONS", pede("OPTIONS", "/", DAQUI));
