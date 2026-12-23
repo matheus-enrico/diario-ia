@@ -45,7 +45,7 @@ class ConexaoDasPaginasTests extends TesteDoDiario {
         assertThat(banco.sql("PRAGMA foreign_keys").query(Integer.class).single()).isEqualTo(1);
         assertThat(paginas.sql("PRAGMA foreign_keys").query(Integer.class).single()).isEqualTo(1);
         assertThatThrownBy(() -> banco.sql(
-                "INSERT INTO acao (codigo, sessao, instante) VALUES ('a1', 999999, 0)").update())
+                "INSERT INTO acao (codigo, sessao, instante, detalhe) VALUES ('a1', 999999, 0, 'ls')").update())
                 .hasStackTraceContaining("FOREIGN KEY");
         assertThat(bancoDeGravacao.getMaximumPoolSize()).isEqualTo(1);
         assertThat(bancoDeLeitura.getMaximumPoolSize()).isEqualTo(5);

@@ -10,7 +10,9 @@ import com.exemplo.app.model.Lote;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
 import com.exemplo.app.model.ProblemaDaPasta;
+import com.exemplo.app.model.TextoSeguro;
 import com.exemplo.app.model.Trecho;
+import com.exemplo.app.model.Uso;
 import com.exemplo.app.repository.Gravador;
 import com.exemplo.app.repository.PosicaoRepository;
 import java.io.IOException;
@@ -97,6 +99,10 @@ public class Rodada {
 
     private static Lote.Linha linha(LinhaLida lida) {
         return new Lote.Linha(lida.numero(), lida.sessao(), lida.instante(), lida.deSubagente(),
-                lida.pasta().map(Pasta::de), lida.usos());
+                lida.pasta().map(Pasta::de), lida.usos().stream().map(Rodada::acao).toList());
+    }
+
+    private static Lote.Acao acao(Uso uso) {
+        return new Lote.Acao(uso.codigo(), TextoSeguro.de(uso.detalhe()));
     }
 }

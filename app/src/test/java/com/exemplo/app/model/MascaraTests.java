@@ -1,0 +1,186 @@
+package com.exemplo.app.model;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** Cada forma da seção 4.3 do SPEC. Os segredos são inventados, e os de prefixo conhecido, montados em pedaços. */
+class MascaraTests {
+
+    private static final String O = "[OCULTO]";
+    private static final int QUATRO_MB = 4 * 1024 * 1024;
+
+    /** No exemplo, V é o segredo. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "senha=V", "password=V", "passwd=V", "pwd=V", "secret=V", "token=V", "api_key=V", "apikey=V", "access_key=V",
+            "private_key=V", "client_secret=V", "credential=V", "credentials: V", "X-Api-Key: V", "apiKey: V",
+            "DB_PASSWORD=V", "export Minha_Senha_Nova=V", "spring.datasource.password=V", "token.github=V",
+            "password:V", "password: V", "password = V", "password=\"V\"", "password='V'", "password: `V`",
+            "{\"password\": \"V\"}", "{\"password\":\"V\",\"nome\":\"ana\"}", "{'senha': 'V'}", "{\"token\":\n  \"V\"}",
+            "curl -d \"{\\\"password\\\":\\\"V\\\"}\" x", "config[\"password\"] = \"V\"", "{password:V,nome:ana}",
+            "--password V", "--password=V", "--token=V", "--token \"V\"", "--db-password 'V' --user ana", "--password \\\n  V",
+            "curl -u ana:V https://x.exemplo", "curl -u 'ana:V' x", "/usr/bin/curl -sSu ana:V x", "curl -uana:V x",
+            "curl --user ana:V x", "curl --user=ana:V x", "curl -H 'a: b; c' -u ana:V x",
+            "Authorization: Bearer V", "authorization: Basic V", "curl -H \"Authorization: Bearer V\" x",
+            "{\"Authorization\": \"Bearer V\"}", "Authorization: V",
+            "https://pessoa:V@servidor", "postgresql://pessoa:V@servidor:5432/loja", "redis://:V@servidor",
+            "https://x.exemplo/?token=V&nome=ana", "Server=x;Password=V;User Id=ana", "(token=V)", "a senha: V.",
+            "`token=V`, e segue"})
+    void escondeCadaForma(String forma) {
+        for (String segredo : new String[] {"Inventado77xyz", "ana", "x/y+z=="}) {
+            if (!forma.contains("://") || !segredo.contains("/")) {
+                assertThat(esconde(forma.replace("V", segredo))).as(segredo).isEqualTo(forma.replace("V", O));
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"sk,-", "gh,p_", "gh,o_", "gh,s_", "github_,pat_", "gl,pat-", "np,m_", "AK,IA", "AI,za", "xox,b-", "xox,p-"})
+    void escondeChaveDePrefixoConhecido(String comeco, String fim) {
+        String chave = comeco + fim + "INVENTADO7X9";
+
+        assertThat(esconde("echo " + chave + " | sh")).isEqualTo("echo " + O + " | sh");
+        assertThat(esconde("\"" + chave + "\", e segue")).isEqualTo("\"" + O + "\", e segue");
+    }
+
+    @Test
+    void escondeJwtInteiro() {
+        String jwt = "ey" + "JhbGci" + ".ey" + "JzdWIi" + ".assina-tura_7";
+
+        assertThat(esconde("echo " + jwt + " fim")).isEqualTo("echo " + O + " fim");
+        assertThat(esconde("veja " + jwt + ".")).isEqualTo("veja " + O + ".");
+    }
+
+    @Test
+    void escondeBlocoDeChavePrivadaMesmoSemOFechamento() {
+        String tracos = "-".repeat(5);
+        for (String tipo : new String[] {"", "RSA ", "OPENSSH ", "ENCRYPTED "}) {
+            String comeco = tracos + "BEGIN " + tipo + "PRIVATE" + " KEY" + tracos + "\nlinha1\nlinha2\n";
+            String fim = tracos + "END " + tipo + "PRIVATE" + " KEY" + tracos;
+            assertThat(esconde("echo '" + comeco + fim + "' > a")).isEqualTo("echo '" + O + "' > a");
+            assertThat(esconde("echo '" + comeco + "resto")).isEqualTo("echo '" + O);
+        }
+        String publica = tracos + "BEGIN PUBLIC KEY" + tracos + "\nlinha1\n";
+        assertThat(esconde(publica)).isEqualTo(publica);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "o login falha com erro 401 depois de renovar o token", "troque a senha amanhã", "a senha, o token e o secret",
+            "mvn test -Dtest=TokenTests", "src/Token.java:12: erro na linha", "Token::renova", "senha:", "token = ",
+            "token: ...", "git commit -m 'Renova o token' && git push", "docker run -u 1000:1000 imagem",
+            "curl https://x.exemplo && docker run -u 1000:1000 imagem", "docker login --password-stdin servidor",
+            "comando --password --user ana", "https://servidor:8080/a@b", "ana@exemplo.com: oi", "npm_config_cache",
+            "a task sk-learn e o desk-1234567", "os prefixos ghp_ e glpat-", "eyJ sozinho", "password=\"\" mvn test",
+            "\"credentials\": {\"nome\": \"ana\"}"})
+    void textoComumNaoMuda(String texto) {
+        assertThat(esconde(texto)).isEqualTo(texto);
+        assertThat(esconde("token: abc123 e segue a frase")).isEqualTo("token: [OCULTO] e segue a frase");
+    }
+
+    @Test
+    void valorComprido() {
+        assertThat(esconde("--password Inventado77 && mysql -pInventado77; echo Inventado77x"))
+                .isEqualTo("--password [OCULTO] && mysql -p[OCULTO]; echo [OCULTO]x");
+        assertThat(esconde("echo Inventado77 && TOKEN=Inventado77; ls")).isEqualTo("echo [OCULTO] && TOKEN=[OCULTO]; ls");
+    }
+
+    @Test
+    void valorCurtoSoNaPosicaoReconhecida() {
+        assertThat(esconde("--password ana /home/ana")).isEqualTo("--password [OCULTO] /home/ana");
+        assertThat(esconde("token=abc1234 abc1234")).isEqualTo("token=[OCULTO] abc1234");
+        assertThat(esconde("token=somenteletras somenteletras")).isEqualTo("token=[OCULTO] somenteletras");
+        assertThat(esconde("token=1234567890 1234567890")).isEqualTo("token=[OCULTO] 1234567890");
+        assertThat(esconde("token=abcd1234 abcd1234")).isEqualTo("token=[OCULTO] [OCULTO]");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "password=\"abc\\\"resto\" ls # password=\"[OCULTO]\" ls",
+            "password='abc\\'resto' ls # password='[OCULTO]' ls",
+            "password=\"abc\\\\\" ls # password=\"[OCULTO]\" ls",
+            "password=\"abc && x; y\" ls # password=\"[OCULTO]\" ls",
+            "password=\"abc\"'resto' ls # password=\"[OCULTO]' ls",
+            "password=ab\"cd # password=[OCULTO]",
+            "password=ab\"c d\"ef ls # password=[OCULTO] ls",
+            "password=ab\\ cd ls # password=[OCULTO] ls",
+            "password=ab&cd # password=[OCULTO]",
+            "password=ab;cd # password=[OCULTO]",
+            "senha: ab;cd|ef&gh e segue # senha: [OCULTO] e segue",
+            "SENHA=abc; rm -rf x # SENHA=[OCULTO]; rm -rf x",
+            "SENHA=abc;rm -rf x # SENHA=[OCULTO];rm -rf x",
+            "SENHA=abc;python3 x.py # SENHA=[OCULTO];python3 x.py",
+            "SENHA=abc && mvn test # SENHA=[OCULTO] && mvn test",
+            "SENHA=abc&&mvn test # SENHA=[OCULTO]&&mvn test",
+            "SENHA=abc||ls # SENHA=[OCULTO]||ls",
+            "SENHA=abc & ls # SENHA=[OCULTO] & ls",
+            "SENHA=abc|sh -x # SENHA=[OCULTO]|sh -x",
+            "echo \"senha=abc\"; ls # echo \"senha=[OCULTO]\"; ls",
+            "password=\"abc sem fim # password=\"[OCULTO]"})
+    void escondeOValorInteiroSemEngolirOComandoSeguinte(String cru, String esperado) {
+        assertThat(esconde(cru)).isEqualTo(esperado);
+    }
+
+    @Test
+    void aspasSemFimEscondemSoAPropriaLinha() {
+        assertThat(esconde("senha=\"abc def\nmvn test")).isEqualTo("senha=\"[OCULTO]\nmvn test");
+    }
+
+    @Test
+    void listaDeSegredosEEscondidaInteira() {
+        assertThat(esconde("{\"tokens\": [\"abc\", \"def\"], \"nome\": \"ana\"}"))
+                .isEqualTo("{\"tokens\": [OCULTO], \"nome\": \"ana\"}");
+    }
+
+    @Test
+    void numCaminhoABarraEncerraOSegredo() {
+        assertThat(TextoSeguro.deCaminho(new TextoCru("/home/ana/DB_PASSWORD=abc/loja")).valor())
+                .isEqualTo("/home/ana/DB_PASSWORD=[OCULTO]/loja");
+    }
+
+    @Test
+    void mascaraAguentaTextoHostil() {
+        Map<String, String> hostis = new LinkedHashMap<>();
+        for (String pedaco : new String[] {"a", "senha", "senha=", "senha=\"", "senha=\\\"", "senha='\\", "senha-", "--senha ",
+                "--", "://", "://a:", "://a:b", "://a:/", "@", "eyJ", "eyJ.", "eyJa.a", "sk-", "npm_", "npm_a1", "AKIA", "curl -u ",
+                "curl -u a:", "-u", "\\", "\"", "'", "`", ";", "&a", ";a.", "a;", " ", "=", "-----BEGIN ", "authorization:",
+                "authorization: basic ", "token:[\"", "token=a1a1a1a1 ", "token:{", "a1a1a1a1", "\n"}) {
+            hostis.put(pedaco, pedaco.repeat(QUATRO_MB / pedaco.length()));
+            hostis.put("senha=\"" + pedaco, "senha=\"" + pedaco.repeat(QUATRO_MB / pedaco.length()));
+            hostis.put("senha=" + pedaco, "senha=" + pedaco.repeat(QUATRO_MB / pedaco.length()));
+        }
+        String tracos = "-".repeat(5);
+        hostis.put("blocos sem fim", (tracos + "BEGIN PRIVATE" + " KEY" + tracos).repeat(QUATRO_MB / 27));
+        hostis.put("aspas cada vez mais fundas", IntStream.range(1, 2800)
+                .mapToObj(i -> "senha=" + "\\".repeat(i) + "\"\n").collect(Collectors.joining()));
+        // Cinquenta segredos quase iguais ao texto inteiro: a pior busca de repetições.
+        hostis.put("repetições", IntStream.range(10, 60)
+                .mapToObj(i -> "token=" + "a".repeat(20_000) + i + " ").collect(Collectors.joining())
+                + "a".repeat(QUATRO_MB - 50 * 20_010));
+        hostis.entrySet().parallelStream().forEach(hostil -> assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> esconde(hostil.getValue()), hostil.getKey()));
+    }
+
+    @Test
+    void soATrocaDeSegredosCriaTextoSeguro() {
+        assertThat(TextoSeguro.class.getDeclaredConstructors()).extracting(Constructor::getModifiers)
+                .allMatch(Modifier::isPrivate);
+        assertThat(Modifier.isFinal(TextoSeguro.class.getModifiers())).isTrue();
+    }
+
+    private static String esconde(String texto) {
+        return TextoSeguro.de(new TextoCru(texto)).valor();
+    }
+}

@@ -1,0 +1,120 @@
+package com.exemplo.app.leitura;
+
+import static com.exemplo.app.Linhas.acoes;
+import static com.exemplo.app.Linhas.uso;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+
+import com.exemplo.app.TesteDoDiario;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
+@ExtendWith(OutputCaptureExtension.class)
+class SegredosTests extends TesteDoDiario {
+
+    private static final int SORTEIOS = 400;
+    private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    private static final String HORA = "2026-12-23T14:30:00.000Z";
+    private static final String LOJA = "/home/ana/loja-api";
+
+    /** As formas da seção 4.3 do SPEC. */
+    private static final List<UnaryOperator<String>> FORMAS = List.of(
+            s -> "DB_PASSWORD=" + s, s -> "senha: " + s, s -> "token=\"" + s + "\"", s -> "{\"password\": \"" + s + "\"}",
+            s -> "--password " + s, s -> "--token=" + s, s -> "curl -" + "u ana:" + s + " x", s -> "Authorization: Bearer " + s,
+            s -> "Authorization: Basic " + s, s -> "https://ana:" + s + "@servidor", s -> "postgresql://ana:" + s + "@servidor",
+            s -> "sk" + "-" + s, s -> "gh" + "p_" + s, s -> "gh" + "o_" + s, s -> "gh" + "s_" + s, s -> "github_" + "pat_" + s,
+            s -> "gl" + "pat-" + s, s -> "np" + "m_" + s, s -> "AK" + "IA" + s.toUpperCase(), s -> "AI" + "za" + s,
+            s -> "xox" + "b-" + s, s -> "xox" + "p-" + s, s -> "ey" + "J" + s + ".ey" + "J" + s + "." + s,
+            s -> "-".repeat(5) + "BEGIN PRIVATE" + " KEY" + "-".repeat(5) + "\n" + s + "\n" + s);
+
+    /** Onde o segredo aparece numa linha do registro. */
+    private static final List<Lugar> LUGARES = List.of(
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "Bash", "command", texto),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "Bash", "command", "cat > a <<'FIM'\n" + texto + "\nFIM"),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "Bash", "command", "echo '" + texto + "' && ls; " + texto),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "Write", "file_path", LOJA + "/" + texto),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "NotebookEdit", "notebook_path", texto),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "WebFetch", "url", "https://x.exemplo/?" + texto),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, texto, "x", texto),
+            (sessao, codigo, texto) -> uso(sessao, "/home/ana/" + texto + "/loja", HORA, codigo, "Bash", "command", "ls"));
+
+    private interface Lugar {
+        String linha(String sessao, String codigo, String texto);
+    }
+
+    @Test
+    void segredoSorteadoNaoChegaANenhumaSaida(CapturedOutput saida) throws Exception {
+        long semente = System.nanoTime();
+        Random acaso = new Random(semente);
+        List<String> segredos = new ArrayList<>();
+        List<String> linhas = new ArrayList<>();
+        for (int i = 0; i < SORTEIOS; i++) {
+            String segredo = sorteia(acaso);
+            segredos.add(segredo);
+            // Todas as formas passam por todos os lugares; só o segredo é sorteado.
+            String texto = FORMAS.get(i % FORMAS.size()).apply(segredo);
+            linhas.add(LUGARES.get(i / FORMAS.size() % LUGARES.size()).linha("s" + i, "toolu_" + i, texto));
+        }
+        escreve("token=" + segredos.getFirst() + ".jsonl", linhas.toArray(String[]::new));
+        acrescenta("token=" + segredos.getFirst() + ".jsonl", "linha estragada\n");
+
+        rodada.executa();
+
+        assertThat(banco.sql("SELECT count(*) FROM acao").query(Integer.class).single()).isEqualTo(SORTEIOS);
+        StringBuilder tudo = new StringBuilder(saida.getAll());
+        for (Path arquivo : arquivosDoBanco()) {
+            tudo.append(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1));
+        }
+        paginas().forEach(tudo::append);
+        String saidas = tudo.toString();
+        assertThat(saidas).contains("arquivo token_[OCULTO]", "[OCULTO]");
+        for (int i = 0; i < SORTEIOS; i++) {
+            assertThat(saidas.contains(segredos.get(i)) || saidas.contains(segredos.get(i).toUpperCase()))
+                    .as("semente %d, linha %s", semente, linhas.get(i)).isFalse();
+        }
+    }
+
+    @Test
+    void oDetalheEGuardadoJaSemSegredo() throws Exception {
+        escreve("s1.jsonl",
+                uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", "mysql --password ana /home/ana"),
+                uso("s1", LOJA, HORA, "toolu_2", "Write", "file_path", LOJA + "/src/Token.java"),
+                uso("s1", LOJA, HORA, "toolu_3", "Task", "prompt", "Ache quem usa Token"),
+                uso("s1", LOJA, HORA, "toolu_4", "NotebookEdit", "notebook_path", LOJA + "/a.ipynb"));
+
+        rodada.executa();
+
+        assertThat(banco.sql("SELECT detalhe FROM acao ORDER BY codigo").query(String.class).list()).containsExactly(
+                "mysql --password [OCULTO] /home/ana", LOJA + "/src/Token.java", "Task", LOJA + "/a.ipynb");
+    }
+
+    @Test
+    void segredoNoNomeDoRegistroNaoApareceNoLog(CapturedOutput saida) throws Exception {
+        String segredo = "Inventado" + "77xyz";
+        Path fechado = escreve("senha=" + segredo + ".jsonl", acoes("s1", LOJA, HORA, "toolu_1"));
+        Files.setPosixFilePermissions(fechado, PosixFilePermissions.fromString("---------"));
+        assumeFalse(Files.isReadable(fechado), "o root abre tudo");
+
+        rodada.executa();
+
+        assertThat(saida).contains("O arquivo senha_[OCULTO] fica para a próxima rodada").doesNotContain(segredo);
+    }
+
+    private static String sorteia(Random acaso) {
+        StringBuilder segredo = new StringBuilder("Z9");
+        while (segredo.length() < 16) {
+            segredo.append(LETRAS.charAt(acaso.nextInt(LETRAS.length())));
+        }
+        return segredo.toString();
+    }
+}

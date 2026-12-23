@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +90,18 @@ public abstract class TesteDoDiario {
     protected String pagina() throws Exception {
         return mvc.perform(get("/").header("Host", "localhost")).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** Todas as páginas que mostram algo dos registros. */
+    protected List<String> paginas() throws Exception {
+        return List.of(pagina());
+    }
+
+    /** O arquivo do banco e os que o SQLite põe ao lado dele. */
+    protected static List<Path> arquivosDoBanco() throws IOException {
+        try (Stream<Path> arquivos = Files.list(LUGAR.resolve("banco"))) {
+            return arquivos.filter(Files::isRegularFile).toList();
+        }
     }
 
     /** Um pedido pela rede, com os cabeçalhos exatamente como escritos aqui: "Host: localhost". */

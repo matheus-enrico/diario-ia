@@ -1,0 +1,105 @@
+package com.exemplo.app.model;
+
+import java.util.BitSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/**
+ * As letras de um texto que são segredo. Marca posições, e não valores: em "--password ana /home/ana", só o primeiro "ana"
+ * é segredo.
+ */
+final class Marcas {
+
+    private static final String OCULTO = "[OCULTO]";
+    private static final int COMPRIDO = 8;
+    private static final int MAIS_VALORES = 50;
+
+    private final String texto;
+    private final BitSet secretas = new BitSet();
+    private final Set<String> compridos = new LinkedHashSet<>();
+
+    Marcas(String texto) {
+        this.texto = texto;
+    }
+
+    void marca(Faixa valor) {
+        if (valor.vazia()) {
+            return;
+        }
+        secretas.set(valor.inicio(), valor.fim());
+        if (compridos.size() < MAIS_VALORES) {
+            guardaSeComprido(valor);
+        }
+    }
+
+    /** Um valor comprido, com letra e número, dificilmente é outra coisa: é segredo onde quer que se repita. */
+    private void guardaSeComprido(Faixa valor) {
+        int inicio = valor.inicio();
+        int fim = valor.fim();
+        while (inicio < fim && !Character.isLetterOrDigit(texto.charAt(inicio))) {
+            inicio++;
+        }
+        while (fim > inicio && !Character.isLetterOrDigit(texto.charAt(fim - 1))) {
+            fim--;
+        }
+        if (fim - inicio < COMPRIDO) {
+            return;
+        }
+        String miolo = texto.substring(inicio, fim);
+        if (miolo.chars().anyMatch(Character::isLetter) && miolo.chars().anyMatch(Character::isDigit)) {
+            compridos.add(miolo);
+        }
+    }
+
+    void marcaRepeticoes() {
+        compridos.forEach(this::marcaRepeticoes);
+    }
+
+    /** Busca que nunca volta atrás no texto (Knuth-Morris-Pratt): a comum trava com valor e texto quase iguais. */
+    private void marcaRepeticoes(String valor) {
+        int[] recuos = recuos(valor);
+        int iguais = 0;
+        int marcadoAte = 0;
+        for (int i = 0; i < texto.length(); i++) {
+            while (iguais > 0 && (iguais == valor.length() || texto.charAt(i) != valor.charAt(iguais))) {
+                iguais = recuos[iguais - 1];
+            }
+            if (texto.charAt(i) == valor.charAt(iguais)) {
+                iguais++;
+            }
+            if (iguais == valor.length()) {
+                secretas.set(Math.max(marcadoAte, i + 1 - iguais), i + 1);
+                marcadoAte = i + 1;
+            }
+        }
+    }
+
+    /** Para cada começo do valor, o tamanho do maior pedaço que é começo e fim dele. */
+    private static int[] recuos(String valor) {
+        int[] recuos = new int[valor.length()];
+        int iguais = 0;
+        for (int i = 1; i < valor.length(); i++) {
+            while (iguais > 0 && valor.charAt(i) != valor.charAt(iguais)) {
+                iguais = recuos[iguais - 1];
+            }
+            if (valor.charAt(i) == valor.charAt(iguais)) {
+                iguais++;
+            }
+            recuos[i] = iguais;
+        }
+        return recuos;
+    }
+
+    String aplica() {
+        if (secretas.isEmpty()) {
+            return texto;
+        }
+        StringBuilder limpo = new StringBuilder();
+        int copiado = 0;
+        for (int inicio = secretas.nextSetBit(0); inicio >= 0; inicio = secretas.nextSetBit(copiado)) {
+            limpo.append(texto, copiado, inicio).append(OCULTO);
+            copiado = secretas.nextClearBit(inicio);
+        }
+        return limpo.append(texto, copiado, texto.length()).toString();
+    }
+}

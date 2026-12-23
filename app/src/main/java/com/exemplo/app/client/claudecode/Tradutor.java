@@ -63,10 +63,22 @@ class Tradutor {
         List<Uso> usos = new ArrayList<>();
         for (JsonNode bloco : blocos) {
             if ("tool_use".equals(bloco.path("type").asString(""))) {
-                usos.add(new Uso(identificador(bloco.path("id"))));
+                usos.add(new Uso(identificador(bloco.path("id")), detalhe(bloco)));
             }
         }
         return usos;
+    }
+
+    private static TextoCru detalhe(JsonNode bloco) {
+        String ferramenta = bloco.path("name").asString("");
+        JsonNode entrada = bloco.path("input");
+        JsonNode detalhe = switch (ferramenta) {
+            case "Bash" -> entrada.path("command");
+            case "Write", "Edit", "MultiEdit", "Read" -> entrada.path("file_path");
+            case "NotebookEdit" -> entrada.path("notebook_path");
+            default -> entrada.path("");
+        };
+        return new TextoCru(detalhe.isString() ? detalhe.stringValue() : ferramenta);
     }
 
     private static Identificador identificador(JsonNode campo) throws LinhaInvalida {

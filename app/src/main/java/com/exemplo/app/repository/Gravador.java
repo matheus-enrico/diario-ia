@@ -62,7 +62,7 @@ public class Gravador {
     private void grava(Lote.Linha linha) {
         try {
             linha.pasta().ifPresentOrElse(pasta -> gravaSessao(linha, pasta), () -> gravaSessaoSemPasta(linha.sessao()));
-            linha.usos().forEach(uso -> gravaAcao(uso.codigo(), linha));
+            linha.acoes().forEach(acao -> gravaAcao(acao, linha));
         } catch (DataAccessException e) {
             throw foiRestricao(e) ? new LinhaRecusada(e) : e;
         }
@@ -109,15 +109,16 @@ public class Gravador {
                 .update();
     }
 
-    private void gravaAcao(Identificador codigo, Lote.Linha linha) {
+    private void gravaAcao(Lote.Acao acao, Lote.Linha linha) {
         banco.sql("""
-                INSERT INTO acao (codigo, sessao, instante)
-                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante)
+                INSERT INTO acao (codigo, sessao, instante, detalhe)
+                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante, :detalhe)
                 ON CONFLICT (codigo) DO NOTHING
                 """)
-                .param("codigo", codigo.valor())
+                .param("codigo", acao.codigo().valor())
                 .param("sessao", linha.sessao().valor())
                 .param("instante", linha.instante().toEpochMilli())
+                .param("detalhe", acao.detalhe().valor())
                 .update();
     }
 

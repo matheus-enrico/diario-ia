@@ -20,7 +20,9 @@ CREATE TABLE acao (
     id       INTEGER PRIMARY KEY,
     codigo   TEXT NOT NULL CONSTRAINT acao_codigo_unico UNIQUE,
     sessao   INTEGER NOT NULL REFERENCES sessao (id),
-    instante INTEGER NOT NULL
+    instante INTEGER NOT NULL,
+    -- O comando, o caminho, o site ou o nome da ferramenta, já sem segredo.
+    detalhe  TEXT NOT NULL
 ) STRICT;
 
 CREATE INDEX acao_por_sessao ON acao (sessao, instante);
