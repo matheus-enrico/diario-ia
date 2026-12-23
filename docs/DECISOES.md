@@ -51,6 +51,8 @@ Dúvida: a página de erro própria vale também para o pedido que o Tomcat recu
 
 ### O que se exige da troca por `[OCULTO]` (#7)
 Dúvida: a seção 4.3 lista formas, mas um comando de terminal pode escrever cada uma de infinitos jeitos. Escolha: tem de esconder toda forma da 4.3 como uma pessoa ou a IA a escreveria: solta, entre aspas simples ou duplas, com aspas escapadas dentro de outro comando, em JSON, YAML e lista, no começo, no meio e no fim do texto. Na dúvida, esconde a mais. Não é exigido entender tudo o que o terminal entende: valor montado por variável, por texto colado de pedaços (`"a"'b'\c`) ou por outro programa pode sobrar em parte. Motivo: o SPEC (4.9) já diz que a troca reconhece formas conhecidas e não garante tudo; o README vai repetir. Vazamento de forma listada continua sendo erro. Fácil de desfazer: só para registros ainda não lidos.
+- Esconde a mais, de propósito: o resto do texto entre aspas em `"token=x&nome=ana"`, o bloco recuado depois de `senha:` e parte de um endereço com `:` e `@`, como `http://servidor:8080/a@b`.
+- Limite aceito: segredo com espaço e sem aspas próprias só some até o espaço, como em `echo "roda --password=a b"`. Esconder até o fim engoliria o comando seguinte, que a issue manda deixar à vista. O nome e o valor em campos separados (`{"name": "TOKEN", "value": "x"}`) também não são reconhecidos.
 
 ### O esquema inicial do banco muda no próprio `001.sql` até a primeira entrega (#7)
 Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquema inicial. Escolha: mudar o inicial. Motivo: nenhuma versão foi entregue, então não há banco de ninguém para converter. Depois da entrega, toda mudança tem de migrar. Fácil de desfazer: sim.
