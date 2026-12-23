@@ -5,9 +5,15 @@ import java.util.regex.Pattern;
 /** As letras de um texto e as aspas dele. Fora do texto, toda letra é uma quebra de linha. */
 final class Letras {
 
+    /** Aspas de qualquer tipo, para montar outros padrões. */
+    static final String ASPAS = "(?:'\\\\++''|\\\\*+[\"'`])";
     private static final Pattern ESPACOS = Pattern.compile("(?:[ \\t]|\\\\++\\r?+\\n)*+");
 
     private final String texto;
+    private int linhaDesde;
+    private int linhaAte = -1;
+    private int comecoVisto;
+    private int comecoVistoAte;
 
     Letras(String texto) {
         this.texto = texto;
@@ -70,9 +76,14 @@ final class Letras {
 
     /** As aspas que começam na posição, com ou sem barras antes, ou nulo. */
     Aspa aspa(int inicio) {
-        int barras = barras(inicio);
-        char letra = letra(inicio + barras);
-        return Aspa.aspas(letra) ? aspa(inicio + barras, barras) : null;
+        int posicao = inicio + barras(inicio);
+        if (!Aspa.aspas(letra(posicao))) {
+            return null;
+        }
+        // As barras antes de '\'' são do texto, porque ele está entre aspas simples.
+        int ultima = posicao + barras(posicao + 1) + 2;
+        boolean escapada = ultima > posicao + 2 && letra(posicao) == '\'' && letra(ultima - 1) == '\'' && letra(ultima) == '\'';
+        return escapada ? new Aspa(posicao, ultima, Aspa.ESCAPADA, 1) : aspa(posicao, posicao - inicio);
     }
 
     /** As próximas aspas, ou nulo. As barras são lidas em grupo, para não perder a conta. */
@@ -101,6 +112,10 @@ final class Letras {
         if (!Aspa.aspas(letra(posicao - 1))) {
             return null;
         }
+        int barras = letra(posicao - 1) == '\'' && letra(posicao - 2) == '\'' ? barrasAntes(posicao - 2) : 0;
+        if (barras > 0 && letra(posicao - 3 - barras) == '\'') {
+            return new Aspa(posicao - 3 - barras, posicao - 1, Aspa.ESCAPADA, 1);
+        }
         return aspa(posicao - 1, barrasAntes(posicao - 1));
     }
 
@@ -118,9 +133,29 @@ final class Letras {
         return new Aspa(posicao - ((1 << nivel) - 1), posicao, texto.charAt(posicao), nivel);
     }
 
+    /** Lembra a última linha: procurar o fim dela de novo a cada nome trava, se ela for muito comprida. */
     int fimDaLinha(int inicio) {
-        int fim = texto.indexOf('\n', inicio);
-        return fim < 0 ? texto.length() : fim;
+        if (inicio < linhaDesde || inicio > linhaAte) {
+            int fim = texto.indexOf('\n', inicio);
+            linhaDesde = inicio;
+            linhaAte = fim < 0 ? texto.length() : fim;
+        }
+        return Math.max(inicio, linhaAte);
+    }
+
+    /** Também lembra a última: quem chama vai sempre para a frente. */
+    int comecoDaLinha(int posicao) {
+        if (posicao < comecoVistoAte) {
+            comecoVisto = 0;
+            comecoVistoAte = 0;
+        }
+        int i = posicao;
+        while (i > comecoVistoAte && letra(i - 1) != '\n') {
+            i--;
+        }
+        comecoVisto = i > comecoVistoAte ? i : comecoVisto;
+        comecoVistoAte = posicao;
+        return comecoVisto;
     }
 
     boolean mesmaLinha(int inicio, int fim) {

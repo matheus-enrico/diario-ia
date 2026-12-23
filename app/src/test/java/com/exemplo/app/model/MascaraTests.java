@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class MascaraTests {
 
     private static final String O = "[OCULTO]";
+    private static final String SEGREDO = "Inventado" + "77xyz";
 
     /** No exemplo, V é o segredo. */
     @ParameterizedTest
@@ -380,5 +381,27 @@ class MascaraTests {
             "sh -c 'echo \"{\\\"password\\\": \\\"V'\\''W\\\"}\"' # sh -c 'echo \"{\\\"password\\\": \\\"[OCULTO]\\\"}\"'"})
     void aspaSimplesEscapadaNoShellNaoVazaOSegredo(String cru, String esperado) {
         assertThat(esconde(cru.replace("V", "abc").replace("W", "def"))).isEqualTo(esperado);
+    }
+
+    @Test
+    void segredoEntreAspasNoComecoDeOutroComandoNaoEngoleOProximoNemVazaRepeticao() {
+        assertThat(esconde("sh -c 'password=\"abc\\\"resto\" && ls'"))
+                .isEqualTo("sh -c 'password=\"[OCULTO]\" && ls'");
+        assertThat(esconde("sh -c \"password=\\\"abc\\\\\\\"resto\\\" && ls\""))
+                .isEqualTo("sh -c \"password=\\\"[OCULTO]\\\" && ls\"");
+        assertThat(esconde("sh -c 'PASSWORD=\"" + SEGREDO + "\" && mvn test' && echo " + SEGREDO))
+                .isEqualTo("sh -c 'PASSWORD=\"[OCULTO]\" && mvn test' && echo [OCULTO]");
+        assertThat(esconde("sh -c \"PASSWORD=\\\"" + SEGREDO + "\\\" && mvn test\" && echo " + SEGREDO))
+                .isEqualTo("sh -c \"PASSWORD=\\\"[OCULTO]\\\" && mvn test\" && echo [OCULTO]");
+    }
+
+    @Test
+    void repeticaoDeSegredoCompridoEscondidoAMaisNaoVaza() {
+        assertThat(esconde("curl -d \"token=" + SEGREDO + "&nome=ana\" x && echo " + SEGREDO))
+                .doesNotContain(SEGREDO);
+        assertThat(esconde("echo \"Server=db;Password=" + SEGREDO + ";User=ana\" && echo " + SEGREDO))
+                .doesNotContain(SEGREDO);
+        assertThat(esconde("sh -c \"TOKEN=" + SEGREDO + " && mvn test\" && echo " + SEGREDO))
+                .doesNotContain(SEGREDO);
     }
 }

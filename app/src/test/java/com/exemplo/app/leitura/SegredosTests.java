@@ -104,7 +104,12 @@ class SegredosTests extends TesteDoDiario {
             "curl --header=\"X-Api-Key: abc V\" https://api.exemplo", "curl -H \"Authorization: Bearer abc&x=V\" https://api.exemplo",
             "docker run -e \"DB_PASSWORD=abc&x=V\" app", "mysql \"--password=abc&x=V\" loja", "TOKENS=(\"V\" \"Outro88xyz\"); echo V",
             "tokens = {\"V\", \"Outro88xyz\"}; echo V", "cat <<'EOF'\npassword:\n  \"V\"\nEOF", "cat <<'EOF'\npassword:\n  V\nEOF",
-            "cat <<'EOF'\npassword: | # segredo\n  V\nEOF", "- --password\n- V", "[\n  \"Authorization\",\n  \"Bearer V\"\n]"})
+            "cat <<'EOF'\npassword: | # segredo\n  V\nEOF", "- --password\n- V", "[\n  \"Authorization\",\n  \"Bearer V\"\n]",
+            "cat <<'EOF'\n\"tokens\":\n  - \"V\"\n  - \"Outro88xyz\"\nEOF", "cat <<'EOF'\n'tokens':\n  - 'V'\n  - 'Outro88xyz'\nEOF",
+            "cat <<'EOF'\n\"password\": |\n  \"V\"\nEOF", "cat <<'EOF'\n- \"DB_PASSWORD\"=abc \"V\"\nEOF",
+            "DB_PASSWORD={abc}&V npm start", "DB_PASSWORD=(abc);V npm start", "DB_PASSWORD={sha256}:V npm start",
+            "DB_PASSWORD=[abc].V npm start", "DB_PASSWORD={abc}\"V\" npm start", "cat <<'EOF'\npassword:\n# comentario\n  V\nEOF",
+            "cat <<'EOF'\npassword: !!str V\nEOF", "cat <<'EOF'\npassword: &pw V\nEOF"})
     void segredoEmComandoNaoChegaAoBancoNemAPagina(String comando) throws Exception {
         String segredo = "Inventado" + "91abc";
         escreve("s1.jsonl", uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", comando.replace("V", segredo)));

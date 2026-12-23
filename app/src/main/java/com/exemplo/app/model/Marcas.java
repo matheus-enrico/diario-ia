@@ -2,9 +2,11 @@ package com.exemplo.app.model;
 
 import java.util.BitSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * As letras de um texto que são segredo. Marca posições, e não valores: em "--password ana /home/ana", só o primeiro "ana"
@@ -13,7 +15,12 @@ import java.util.regex.Pattern;
 final class Marcas {
 
     static final String OCULTO = "[OCULTO]";
-    private static final Pattern ITEM = Pattern.compile("[^\\s,\"'`\\[\\](){}]++");
+    private static final Pattern ITEM = Pattern.compile("[^\\s,;&|\"'`\\[\\](){}]++");
+    private static final List<Pattern> COMECOS = Stream.of("[^\\s]", "(?!&[\\w.%-]{1,40}+=)[^\\s]", "[^\\s&]", "[^\\s&;]",
+            "[^\\s&;,\"'`)}\\]]")
+            .map(letra -> Pattern.compile("(?:(?:bearer|basic)\\s++)?+((?:" + letra + ")++)", Pattern.CASE_INSENSITIVE)).toList();
+    private static final Pattern LINHA_DE_CHAVE = Pattern.compile("(?:\\\\[nr]|\\s)([\\w+/=-]++)");
+    private static final int MAIOR_COMECO = 10_000;
     private static final int COMPRIDO = 8;
     private static final int MAIS_VALORES = 50;
 
@@ -34,6 +41,28 @@ final class Marcas {
             guardaItens(valor);
         } else {
             guardaSeComprido(valor);
+            guardaComeco(valor);
+        }
+    }
+
+    /**
+     * Às vezes se esconde mais do que o segredo, como em "x&nome=ana": o que pode se repetir é só o "x". Como a senha também
+     * pode ter um "&" ou uma ",", cada jeito de cortar vale.
+     */
+    void guardaComeco(Faixa valor) {
+        for (Pattern comeco : COMECOS) {
+            Matcher item = comeco.matcher(texto).region(valor.inicio(), Math.min(valor.fim(), valor.inicio() + MAIOR_COMECO));
+            if (item.lookingAt()) {
+                guardaSeComprido(new Faixa(item.start(1), item.end(1)));
+            }
+        }
+    }
+
+    /** As linhas de uma chave são compridas e podem aparecer sem o começo e o fim dela. */
+    void guardaLinhas(Faixa bloco) {
+        Matcher linha = LINHA_DE_CHAVE.matcher(texto).region(bloco.inicio(), bloco.fim());
+        while (compridos.size() < MAIS_VALORES && linha.find()) {
+            guardaSeComprido(new Faixa(linha.start(1), linha.end(1)));
         }
     }
 
@@ -101,6 +130,11 @@ final class Marcas {
             recuos[i] = iguais;
         }
         return recuos;
+    }
+
+    /** As de uma segunda leitura do mesmo texto: o que uma das duas esconde fica escondido. */
+    void junta(Marcas outras) {
+        secretas.or(outras.secretas);
     }
 
     String aplica() {

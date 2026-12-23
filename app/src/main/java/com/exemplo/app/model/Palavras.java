@@ -10,7 +10,7 @@ final class Palavras {
 
     private static final String SEPARADORES = "&|;,";
     private static final String PONTUACAO = ".,;:)]}>\"'`\\";
-    private static final String TIPOS_DE_ASPAS = "\"'`";
+    private static final String TIPOS_DE_ASPAS = "\"'`" + Aspa.ESCAPADA;
 
     /**
      * Um comando conhecido, ou o caminho de um programa, e mais alguma coisa: ";rm -rf". Em ";xy ls" não dá para saber se
@@ -26,8 +26,8 @@ final class Palavras {
     private final Letras letras;
     private final boolean caminho;
     /** Para cada tipo de aspas, o maior nível que já se sabe não fechar mais até o fim do texto, e a partir de onde. */
-    private final int[] semFim = {-1, -1, -1};
-    private final int[] semFimDesde = {0, 0, 0};
+    private final int[] semFim = {-1, -1, -1, -1};
+    private final int[] semFimDesde = {0, 0, 0, 0};
 
     Palavras(Letras letras, boolean caminho) {
         this.letras = letras;
@@ -45,7 +45,7 @@ final class Palavras {
         }
         Aspa fecha = fechamento(abre, fora);
         if (fecha == null) {
-            return new Faixa(abre.fim(), Math.min(letras.fimDaLinha(abre.fim()), fimSemFechar(abre, fora)));
+            return new Faixa(abre.fim(), fimDaLinha(abre.fim(), fora));
         }
         return ateFechar(abre.fim(), fecha, fora);
     }
@@ -174,10 +174,10 @@ final class Palavras {
         return abre.acabaEm(aspa);
     }
 
-    /** Até onde vai um texto entre aspas que não fecham: as de fora, se fecharem depois, ou o fim do texto. */
-    private int fimSemFechar(Aspa abre, AspasAbertas fora) {
-        int fim = letras.fimDaLinha(abre.fim());
-        Aspa aspa = fora.nenhuma() ? null : letras.proximaAspa(abre.fim());
+    /** O fim da linha, ou as aspas de fora, se fecharem antes. */
+    int fimDaLinha(int inicio, AspasAbertas fora) {
+        int fim = letras.fimDaLinha(inicio);
+        Aspa aspa = fora.nenhuma() ? null : letras.proximaAspa(inicio);
         while (aspa != null && aspa.inicio() < fim) {
             if (fora.encerra(aspa)) {
                 return aspa.inicio();

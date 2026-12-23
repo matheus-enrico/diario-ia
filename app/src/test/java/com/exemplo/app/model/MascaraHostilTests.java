@@ -61,7 +61,12 @@ class MascaraHostilTests {
                 "pwd: | # a\n ", "pwd: | # a\n  a\n", "pwd: #", "pwd: | # ", "pwd: | ", "pwd:\n ",
                 "pwd:\n pwd:\n", "- pwd=a\n", "- --pwd\n- a\n", "- - ",
                 "\"a&pwd=", "\"a&pwd=\" ", "a pwd=a \"", "&pwd=", "curl docker ", "curl sudo docker ", ";docker ", "\\curl.exe ", "pwd={a ",
-                "pwd=(a\n", "pwd={}", "\"pwd\":\n", "\"Authorization\",\n", "://a:@ ", "://a:@"));
+                "pwd=(a\n", "pwd={}", "\"pwd\":\n", "\"Authorization\",\n", "://a:@ ", "://a:@",
+                "\"pwd: # a\" ", "\"pwd: #a\" ", "pwd: #a ", "pwd::a", "\"pwd\": |\n", "pwd:\n#\n", "#pwd:\n", "'\\''", "'pwd='\\''a",
+            "'pwd='\\''a'\\'' ",
+                "'\\", "'\\''pwd=a ", "sh -c 'pwd=a' ", "sh -c \"pwd=a ", "sh ", "\\n", "pwd:\\n- ", "\"a&pwd=a&pwd=", "pwd=a&", "pwd=(a);",
+                "pwd: !!a ", "pwd: &a ", "\"pwd:a", "credential={\"a\":", "credential={\"a\":\"b\"} ", "-----BEGIN PRIVATE" +
+            " KEY-----a-----END "));
         hostis.parallelStream().forEach(pedaco -> confere(pedaco, pedaco.repeat(QUATRO_MB / pedaco.length())));
         List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "(", "{", "]", ",", "a\n", "&rm ", "{\"").parallelStream().forEach(pedaco -> {
             String resto = pedaco.repeat(QUATRO_MB / pedaco.length());
@@ -86,7 +91,8 @@ class MascaraHostilTests {
     void mascaraAguentaUmFimSoParaMuitosComecos() {
         String fim = "@\"'`]} -----END PRIVATE" + " KEY-----";
         List.of("://a:", "://a:b", "://:1", "pwd=[\"", "pwd=[a", "pwd={\"", "pwd=\"\n", "pwd=\\\"\n", "curl -u \"a", "/-u", "/-uana",
-                "curl(docker ", "pwd.", "authorization.").parallelStream()
+                "curl(docker ", "pwd.", "authorization.",
+                "credential={\"a\":", "\"pwd: #a", "'pwd='\\\\''a").parallelStream()
                 .forEach(pedaco -> confere(pedaco, "curl " + pedaco.repeat(QUATRO_MB / pedaco.length()) + fim));
     }
 

@@ -8,6 +8,12 @@ package com.exemplo.app.model;
  */
 record Aspa(int inicio, int posicao, char tipo, int nivel) {
 
+    /**
+     * O tipo de {@code '\''}, que o terminal lê como uma aspa simples dentro de um texto entre aspas simples. Não fecha esse
+     * texto: é do comando que está dentro dele, como em {@code sh -c 'x --senha='\''a b'\'' && ls'}.
+     */
+    static final char ESCAPADA = '\u2019';
+
     static boolean aspas(char letra) {
         return letra == '"' || letra == '\'' || letra == '`';
     }
@@ -19,6 +25,11 @@ record Aspa(int inicio, int posicao, char tipo, int nivel) {
     /** Aspas simples sem barra antes: dentro delas o terminal lê a barra como letra comum. */
     boolean simples() {
         return tipo == '\'' && nivel == 0;
+    }
+
+    /** Se dentro delas a barra é uma letra comum. */
+    boolean barraComum() {
+        return simples() || tipo == ESCAPADA;
     }
 
     /** Se estas, abertas, são fechadas pelas outras. */

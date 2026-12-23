@@ -3,6 +3,7 @@ package com.exemplo.app.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,7 @@ class MascaraSorteioTests {
             "kubectl create secret generic s --from-literal=\"N=T\"", "docker build --build-arg='N=I' x", "curl --header=\"N: T\" x",
             "curl -H 'N: I' x", "curl -d \"a=1&N=T\" x", "curl 'https://x.exemplo/?a=b c&N=I'", "\"Server=x;N=T\"",
             "'Server=x y;N=I'", "-var=\"N=T\"", "\"N: T\"", "echo 'N=I' b", "echo \"  N=T\"",
+            "\"N\": |\n    Y\nb: c", "'N':\n    - Y\n    - \"T\"\nb: c", "{\"N:prod\": \"T\"}", "{\"N\":L,\"b\":1}",
             "N: |\n    Y\nb: c", "N: | # nota\n    Y\n    Y\nb: c", "N: >-\n    Y\n\n    Y\nb: c", "N: !!str |2\n    Y\nb: c",
             "N:\n    Y\nb: c", "\"N\":\n    Y\nb: c", "N:\n    - Y\n    - Y\nb: c", "a:\n  N: |\n    Y\n      Y\n  b: c",
             "a:\n  - N: |\n      Y\n  - b", "a:\n  - --N\n  - Y\n  - b", "a:\n  - N=Y\n  - b");
@@ -73,28 +75,31 @@ class MascaraSorteioTests {
         String forma = um(acaso, acaso.nextInt(4) > 0 ? COM_NOME : SEM_NOME)
                 .replace("N", um(acaso, ANTES_DO_NOME) + um(acaso, NOMES) + um(acaso, DEPOIS_DO_NOME));
         String repetido = letras(acaso) + "x1" + letras(acaso) + "77xyz";
+        // Às vezes todos os segredos são o mesmo, e ele se repete depois do comando.
+        Optional<String> repete = Optional.of(repetido).filter(valor -> forma.matches("(?s).*[VTIUY].*") && acaso.nextInt(4) == 0);
         String antes = um(acaso, ANTES);
         Texto texto = new Texto(antes, antes);
         for (char letra : forma.toCharArray()) {
             texto = texto.mais(switch (letra) {
-                case 'V' -> valor(acaso);
-                case 'T' -> new Texto(entreAspas(acaso, "\""), "[OCULTO]");
-                case 'I' -> new Texto(entreAspas(acaso, "'"), "[OCULTO]");
-                case 'Y' -> new Texto(linha(acaso), "[OCULTO]");
+                case 'V' -> valor(acaso, repete);
+                case 'T' -> new Texto(repete.orElse(entreAspas(acaso, "\"")), "[OCULTO]");
+                case 'I' -> new Texto(repete.orElse(entreAspas(acaso, "'")), "[OCULTO]");
+                case 'Y' -> new Texto(repete.orElse(linha(acaso)), "[OCULTO]");
                 case 'M' -> new Texto(listaCom(acaso, repetido), "[OCULTO]");
                 case 'Q' -> new Texto(repetido, "[OCULTO]");
-                case 'U' -> new Texto(deEndereco(acaso), "[OCULTO]");
+                case 'U' -> new Texto(repete.orElse(deEndereco(acaso)), "[OCULTO]");
                 case 'L' -> new Texto(lista(acaso), "[OCULTO]");
                 default -> new Texto(String.valueOf(letra), String.valueOf(letra));
             });
         }
         String depois = um(acaso, DEPOIS_DO_VALOR);
         texto = texto.mais(new Texto(depois, depois));
+        texto = repete.isPresent() ? texto.mais(new Texto("\necho " + repetido, "\necho [OCULTO]")) : texto;
         for (int nivel = acaso.nextInt(4); nivel > 1; nivel--) {
             boolean troca = acaso.nextInt(3) == 0 && !texto.cru().matches("(?s).*[()].*");
             texto = troca
                     ? new Texto("X=\"$(" + texto.cru() + ")\" b \"c d\"", "X=\"$(" + texto.esperado() + ")\" b \"c d\"")
-                    : new Texto(dentroDeOutroComando(texto.cru()), dentroDeOutroComando(texto.esperado()));
+                    : dentroDeOutroComando(acaso, texto);
         }
         assertThat(TextoSeguro.de(new TextoCru(texto.cru())).valor()).as("semente %d, texto: %s", semente, texto.cru())
                 .isEqualTo(texto.esperado());
@@ -107,13 +112,28 @@ class MascaraSorteioTests {
         }
     }
 
-    private static String dentroDeOutroComando(String texto) {
-        return "sh -c \"x " + texto.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    private static Texto dentroDeOutroComando(Random acaso, Texto texto) {
+        String comeco = um(acaso, List.of("sh -c ", "bash -lc ", "docker exec a sh -c "));
+        String antes = um(acaso, List.of("", "x ", "cd a && "));
+        // Dois '...' um dentro do outro não se escrevem à mão, e a barra que escapa dentro de '...' é de outras linguagens.
+        if (acaso.nextBoolean() && !texto.cru().contains("\\'")) {
+            return new Texto(comeco + entreSimples(antes + texto.cru()), comeco + entreSimples(antes + texto.esperado()));
+        }
+        return new Texto(comeco + entreDuplas(antes + texto.cru()), comeco + entreDuplas(antes + texto.esperado()));
     }
 
-    private static Texto valor(Random acaso) {
+    private static String entreSimples(String texto) {
+        return "'" + texto.replace("'", "'\\''") + "'";
+    }
+
+    private static String entreDuplas(String texto) {
+        return "\"" + texto.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static Texto valor(Random acaso, Optional<String> repete) {
         String aspas = um(acaso, List.of("", "", "'", "\""));
-        return new Texto(aspas + (aspas.isEmpty() ? semAspas(acaso) : entreAspas(acaso, aspas)) + aspas, aspas + "[OCULTO]" + aspas);
+        return new Texto(aspas + repete.orElse(aspas.isEmpty() ? semAspas(acaso) : entreAspas(acaso, aspas)) + aspas, aspas +
+            "[OCULTO]" + aspas);
     }
 
     /**
@@ -121,7 +141,8 @@ class MascaraSorteioTests {
      * a pontuação do fim é da frase.
      */
     private static String semAspas(Random acaso) {
-        String comeco = um(acaso, List.of("", "", "", "{", "[", "{!@#", "$", "!", "/", "%", "+"));
+        String comeco = um(acaso, List.of("", "", "", "{", "[", "{!@#", "$", "!", "/", "%", "+", "{a}&", "(a);", "[a].",
+                "{a}:", "{a}", "(a),", "[a]]"));
         StringBuilder valor = new StringBuilder(comeco).append(letras(acaso));
         for (int i = acaso.nextInt(4); i > 0; i--) {
             valor.append(um(acaso, List.of(
@@ -139,7 +160,9 @@ class MascaraSorteioTests {
         StringBuilder valor = new StringBuilder(letras(acaso));
         for (int i = acaso.nextInt(6); i > 0; i--) {
             valor.append(um(acaso, List.of(
-                            " ", ";", " && ", "; ", "|", ",", "]", "[", "{", "}", "=", ": ", "\n", "\\" + aspas, "#", "/", "\\\\", "&x=",
+                            aspas.equals("'") ? "'\\''" : "'", " ", ";", " && ", "; ", "|", ",", "]", "[", "{", "}", "=", ": ", "\n",
+            "\\" + aspas, "#",
+                            "/", "\\\\", "&x=",
                             ";y=", " curl ", "; docker ")))
                     .append(letras(acaso));
         }

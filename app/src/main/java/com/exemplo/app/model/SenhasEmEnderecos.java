@@ -32,6 +32,8 @@ final class SenhasEmEnderecos {
             }
             if (ultimaArroba > i) {
                 marcas.marca(new Faixa(i, ultimaArroba));
+                // Pode haver outra arroba no caminho, depois do servidor: a senha que se repete é só a parte antes da primeira.
+                marcas.guardaSeComprido(new Faixa(i, letras.texto().indexOf('@', i)));
                 i = ultimaArroba;
             }
         }
@@ -44,7 +46,8 @@ final class SenhasEmEnderecos {
         int i = inicio;
         while (!termina(i)) {
             ultimaArroba = letras.letra(i) == '@' ? i : ultimaArroba;
-            i += Math.max(1, letras.barras(i));
+            Aspa aspa = letras.aspa(i);
+            i = aspa == null ? i + Math.max(1, letras.barras(i)) : aspa.fim();
         }
         fimDoEndereco = i;
     }

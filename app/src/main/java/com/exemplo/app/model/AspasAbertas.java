@@ -67,7 +67,7 @@ final class AspasAbertas {
     }
 
     private boolean abreComando() {
-        return letras.letra(posicao - 1) == '$' && (abertas.isEmpty() || !abertas.getLast().simples());
+        return letras.letra(posicao - 1) == '$' && (abertas.isEmpty() || !abertas.getLast().barraComum());
     }
 
     /** Se o que abriu por último foi um {@code $(}, e não aspas. */
@@ -98,7 +98,7 @@ final class AspasAbertas {
 
     /** Em "d'água", "os users' " e 5", a letra antes mostra que não abrem nada. */
     private boolean abre(Aspa aspa) {
-        if (aspa.tipo() == '\'' && aspa.nivel() > 0 && nenhuma()) {
+        if (aspa.nivel() > 0 && (aspa.tipo() == '\'' && nenhuma() || escapadaSozinha(aspa))) {
             return false;
         }
         if (!letras.letraOuNumero(aspa.inicio() - 1)) {
@@ -107,9 +107,15 @@ final class AspasAbertas {
         return !apostrofo(aspa) && !letras.espaco(aspa.fim()) && ".,;:)]}!?".indexOf(letras.letra(aspa.fim())) < 0;
     }
 
+    /** Fora de um texto entre aspas simples, {@code '\''} é outra coisa, como uma letra em Java. */
+    private boolean escapadaSozinha(Aspa aspa) {
+        return aspa.tipo() == Aspa.ESCAPADA && abertas.stream().noneMatch(Aspa::simples);
+    }
+
     /** Em {@code -u'ana:x'} a letra é de uma opção, e as aspas abrem. */
     boolean apostrofo(Aspa aspa) {
-        return aspa.tipo() == '\'' && letras.letraOuNumero(aspa.inicio() - 1) && letras.letraOuNumero(aspa.fim())
+        return (aspa.tipo() == '\'' || aspa.tipo() == Aspa.ESCAPADA)
+                && letras.letraOuNumero(aspa.inicio() - 1) && letras.letraOuNumero(aspa.fim())
                 && letras.letra(aspa.inicio() - 2) != '-';
     }
 
@@ -130,7 +136,7 @@ final class AspasAbertas {
     int barrasDeDentro(int barras) {
         int restam = barras;
         for (Aspa aspa : emVolta) {
-            restam = aspa.simples() ? restam : (restam + 1) / 2;
+            restam = aspa.barraComum() ? restam : (restam + 1) / 2;
         }
         return restam;
     }

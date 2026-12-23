@@ -7,8 +7,8 @@ final class Argumentos {
 
     private static final Pattern VIRGULA = Pattern.compile("\\s*+,\\s*+");
     private static final Pattern LINHA_DO_YAML = Pattern.compile("[ \\t]*+\\r?+\\n[ \\t]*+-[ \\t]++");
-    private static final Pattern OPCAO = Pattern.compile("\\\\*+[\"'`]-(?:-[A-Za-z][\\w-]*+(?:=|\\\\*+[\"'`])|[A-Za-z]\\\\*+[\"'`])"
-            + "|-(?:-[A-Za-z][\\w-]*+|[A-Za-z]{1,3}+)(?=[=,\\s\"'`\\\\]|$)");
+    private static final Pattern OPCAO = Pattern.compile(Letras.ASPAS + "-(?:-[A-Za-z][\\w-]*+(?:=|" + Letras.ASPAS + ")|[A-Za-z]"
+            + Letras.ASPAS + ")|-(?:-[A-Za-z][\\w-]*+|[A-Za-z]{1,3}+)(?=[=,\\s\"'`\\\\]|$)");
 
     private final Letras letras;
     private final Palavras palavras;
@@ -36,7 +36,9 @@ final class Argumentos {
 
     /** Em YAML, cada palavra vem numa linha que começa com um traço. */
     private int naLinhaDeBaixo(int inicio, int depois) {
-        return yaml.item(inicio) ? letras.fim(LINHA_DO_YAML, depois) : -1;
+        Aspa aspa = letras.aspaAntes(inicio);
+        int traco = letras.espacosAntes(aspa == null ? inicio : aspa.inicio()) - 1;
+        return letras.letra(traco) == '-' && letras.espaco(traco + 1) ? letras.fim(LINHA_DO_YAML, depois) : -1;
     }
 
     private boolean naLista(int inicio) {
@@ -50,7 +52,7 @@ final class Argumentos {
     /** O valor na palavra seguinte, que em YAML é a linha toda. */
     Faixa le(int seguinte, int fimDaOpcao, AspasAbertas fora) {
         boolean linhaToda = letras.aspa(seguinte) == null && !letras.mesmaLinha(fimDaOpcao, seguinte) && yaml.item(seguinte);
-        return linhaToda ? yaml.linha(seguinte, letras.tamanho()) : palavras.le(seguinte, fora);
+        return linhaToda ? yaml.linha(seguinte, palavras.fimDaLinha(seguinte, fora)) : palavras.le(seguinte, fora);
     }
 
     boolean opcao(int inicio) {
