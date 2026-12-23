@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -75,8 +76,16 @@ class BancoConfig {
         return JdbcClient.create(banco);
     }
 
+    /** É a transação de quem não disser qual quer. */
     @Bean
+    @Primary
     PlatformTransactionManager transacaoDeGravacao(@Qualifier("bancoDeGravacao") DataSource banco) {
+        return new DataSourceTransactionManager(banco);
+    }
+
+    /** Para uma página fazer todas as consultas sobre o mesmo retrato do banco. */
+    @Bean
+    PlatformTransactionManager transacaoDeLeitura(@Qualifier("bancoDeLeitura") DataSource banco) {
         return new DataSourceTransactionManager(banco);
     }
 

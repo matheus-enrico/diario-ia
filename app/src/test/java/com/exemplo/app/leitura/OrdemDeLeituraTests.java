@@ -1,9 +1,15 @@
 package com.exemplo.app.leitura;
 
-import static com.exemplo.app.Linhas.acoes;
-import static com.exemplo.app.Linhas.acoesDeSubagente;
+import static com.exemplo.app.Linhas.bloco;
+import static com.exemplo.app.Linhas.comBlocos;
+import static com.exemplo.app.Linhas.criou;
+import static com.exemplo.app.Linhas.deuCerto;
+import static com.exemplo.app.Linhas.falhou;
+import static com.exemplo.app.Linhas.recusada;
+import static com.exemplo.app.Linhas.retorno;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.exemplo.app.PaginaLida;
 import com.exemplo.app.TesteDoDiario;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,17 +39,27 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             comecaVazio();
             Sorteio sorteio = new Sorteio(new Random(semente));
             leEmPedacos(sorteio);
-            assertThat(totaisNaPagina()).as("semente %d", semente).isEqualTo(sorteio.esperado);
+            assertThat(acoesNosDetalhes()).as("semente %d", semente).isEqualTo(sorteio.esperado());
         }
     }
 
-    private Map<String, String> totaisNaPagina() throws Exception {
-        Map<String, String> totais = new TreeMap<>();
-        for (String projeto : projetosNaPagina()) {
-            int corte = projeto.lastIndexOf(' ', projeto.lastIndexOf(' ') - 1);
-            totais.put(projeto.substring(0, corte), projeto.substring(corte + 1));
+    /** Cada projeto com todas as ações que contam: "/x/a1: 14:30 criou sucesso". */
+    private Map<String, List<String>> acoesNosDetalhes() throws Exception {
+        Map<String, List<String>> acoes = new TreeMap<>();
+        for (PaginaLida.Bloco bloco : dia("2026-12-23").blocos()) {
+            List<String> doProjeto = acoes.computeIfAbsent(bloco.projeto(), projeto -> new ArrayList<>());
+            for (PaginaLida.Link linha : bloco.linhas()) {
+                PaginaLida detalhes = PaginaLida.de(pagina(linha.endereco()));
+                List<List<String>> alvos = detalhes.textos("item", "alvo");
+                List<List<String>> itens = detalhes.textos("item", "acao");
+                for (int i = 0; i < itens.size(); i++) {
+                    String alvo = String.join("", alvos.get(i));
+                    itens.get(i).forEach(acao -> doProjeto.add(alvo + ": " + acao));
+                }
+            }
+            Collections.sort(doProjeto);
         }
-        return totais;
+        return acoes;
     }
 
     /** Em cada rodada, cada arquivo cresce até um ponto qualquer, até no meio de uma linha ou de uma letra. */
@@ -70,8 +86,8 @@ class OrdemDeLeituraTests extends TesteDoDiario {
 
         private final Random acaso;
         private final List<List<String>> arquivos = new ArrayList<>();
-        private final Map<String, Integer> acoesPorProjeto = new TreeMap<>();
-        private final Map<String, String> esperado = new TreeMap<>();
+        private final Map<String, List<String>> esperado = new TreeMap<>();
+        private final List<String> contadas = new ArrayList<>();
         private int acoes;
 
         Sorteio(Random acaso) {
@@ -86,8 +102,12 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             }
             arquivos.forEach(linhas -> Collections.shuffle(linhas, acaso));
             arquivos.removeIf(List::isEmpty);
-            acoesPorProjeto.forEach((projeto, total) ->
-                    esperado.put(projeto, total == 1 ? "1 ação" : total + " ações"));
+        }
+
+        Map<String, List<String>> esperado() {
+            esperado.values().removeIf(List::isEmpty);
+            esperado.values().forEach(Collections::sort);
+            return esperado;
         }
 
         /** Escolhe primeiro o projeto certo e depois monta linhas que levem a ele, no meio de outras que enganam. */
@@ -95,23 +115,23 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             String projeto = "projeto-ção" + acaso.nextInt(3);
             String pasta = "/home/ana/" + projeto;
             int caso = acaso.nextInt(4);
-            int antes = acoes;
+            contadas.clear();
             int dono = 100 + acaso.nextInt(100);
             if (caso == 0) {
                 projeto = "pasta desconhecida";
-                espalha(acoes(sessao, null, hora(dono), codigos()));
-                espalha(acoesDeSubagente(sessao, null, hora(dono + 1), codigos()));
+                espalha(daIa(sessao, null, hora(dono), false));
+                espalha(daIa(sessao, null, hora(dono + 1), true));
             } else if (caso == 1) {
-                espalha(acoes(sessao, null, hora(dono - 1), codigos()));
-                espalha(acoesDeSubagente(sessao, pasta, hora(dono), codigos()));
-                engana(quantos(), dono + 1, (enganosa, hora) -> acoesDeSubagente(sessao, enganosa, hora, codigos()));
+                espalha(daIa(sessao, null, hora(dono - 1), false));
+                espalha(daIa(sessao, pasta, hora(dono), true));
+                engana(quantos(), dono + 1, (enganosa, hora) -> daIa(sessao, enganosa, hora, true));
             } else {
-                espalha(acoes(sessao, null, hora(dono - 1), codigos()));
-                espalha(acoes(sessao, pasta, hora(dono), codigos()));
-                engana(quantos(), dono + 1, (enganosa, hora) -> acoes(sessao, enganosa, hora, codigos()));
-                engana(quantos(), 0, (enganosa, hora) -> acoesDeSubagente(sessao, enganosa, hora, codigos()));
+                espalha(daIa(sessao, null, hora(dono - 1), false));
+                espalha(daIa(sessao, pasta, hora(dono), false));
+                engana(quantos(), dono + 1, (enganosa, hora) -> daIa(sessao, enganosa, hora, false));
+                engana(quantos(), 0, (enganosa, hora) -> daIa(sessao, enganosa, hora, true));
             }
-            acoesPorProjeto.merge(projeto, acoes - antes, Integer::sum);
+            esperado.computeIfAbsent(projeto, novo -> new ArrayList<>()).addAll(contadas);
         }
 
         private int quantos() {
@@ -134,12 +154,61 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             }
         }
 
-        private String[] codigos() {
-            String[] codigos = new String[1 + acaso.nextInt(3)];
-            for (int i = 0; i < codigos.length; i++) {
-                codigos[i] = "toolu_" + acoes++;
+        /** Uma linha com até três ações quaisquer. O resultado de cada uma, se houver, vai para qualquer lugar. */
+        private String daIa(String sessao, String pasta, String hora, boolean subagente) {
+            List<String> blocos = new ArrayList<>();
+            for (int i = 1 + acaso.nextInt(3); i > 0; i--) {
+                blocos.add(sorteiaAcao(sessao, hora, "toolu_" + acoes++));
             }
-            return codigos;
+            return comBlocos(sessao, pasta, hora, subagente, blocos);
+        }
+
+        private String sorteiaAcao(String sessao, String hora, String codigo) {
+            String nome = "a" + acaso.nextInt(4);
+            String quando = hora.substring(11, 16);
+            int ferramenta = acaso.nextInt(5);
+            String resultado = sorteiaResultado(sessao, hora, codigo, ferramenta == 0);
+            boolean executada = !resultado.equals("não executada");
+            boolean gravou = resultado.equals("sucesso") || resultado.equals("criou");
+            String fim = resultado.equals("criou") ? "sucesso" : resultado;
+            switch (ferramenta) {
+                case 0, 1 -> conta(gravou, "/x/" + nome + ": " + quando + (resultado.equals("criou") ? " criou " : " alterou ") + fim);
+                case 2 -> conta(executada, nome + ".io: " + quando + " acessou site " + fim);
+                case 3 -> conta(executada, ": " + quando + " outro comando ls " + nome + " " + fim);
+                default -> { }
+            }
+            return switch (ferramenta) {
+                case 0 -> bloco(codigo, "Write", "file_path", "/x/" + nome);
+                case 1 -> bloco(codigo, "Edit", "file_path", "/x/" + nome);
+                case 2 -> bloco(codigo, "WebFetch", "url", "https://" + nome + ".io/" + codigo);
+                case 3 -> bloco(codigo, "Bash", "command", "ls " + nome);
+                default -> bloco(codigo, "Read", "file_path", "/x/" + nome);
+            };
+        }
+
+        private void conta(boolean entra, String acao) {
+            if (entra) {
+                contadas.add(acao);
+            }
+        }
+
+        /** Devolve o que a página deve dizer. Sem nenhum resultado, "desconhecido". */
+        private String sorteiaResultado(String sessao, String hora, String codigo, boolean podeCriar) {
+            return switch (acaso.nextInt(6)) {
+                case 0 -> espalha(falhou(sessao, hora, codigo), "falha");
+                case 1 -> espalha(recusada(sessao, hora, codigo), "não executada");
+                case 2 -> espalha(retorno(sessao, hora, codigo, "\"content\":\"ok\"", "{\"backgroundTaskId\":\"b1\"}"),
+                        "desconhecido");
+                case 3 -> podeCriar ? espalha(criou(sessao, hora, codigo), "criou")
+                        : espalha(deuCerto(sessao, hora, codigo), "sucesso");
+                case 4 -> espalha(deuCerto(sessao, hora, codigo), "sucesso");
+                default -> "desconhecido";
+            };
+        }
+
+        private String espalha(String linha, String resultado) {
+            espalha(linha);
+            return resultado;
         }
 
         private static String hora(int minuto) {

@@ -34,18 +34,18 @@ class ConfiguracaoTests {
         Files.writeString(registro, acao("toolu_1") + "\n");
 
         try (ConfigurableApplicationContext programa = sobe(entrada, banco, porta)) {
-            assertThat(paginaCom(porta, "1 ação")).contains("loja-api");
+            assertThat(paginaCom(porta, "Rodou 1 outro comando")).contains("loja-api");
         }
         assertThat(banco).isRegularFile();
 
         Files.writeString(registro, acao("toolu_1") + "\n" + acao("toolu_2") + "\n");
         try (ConfigurableApplicationContext programa = sobe(entrada, banco, porta)) {
-            assertThat(paginaCom(porta, "2 ações")).contains("loja-api");
+            assertThat(paginaCom(porta, "Rodou 2 outros comandos")).contains("loja-api");
         }
 
         Files.delete(registro);
         try (ConfigurableApplicationContext programa = sobe(entrada, banco, porta)) {
-            assertThat(paginaCom(porta, "2 ações")).contains("loja-api");
+            assertThat(paginaCom(porta, "Rodou 2 outros comandos")).contains("loja-api");
         }
     }
 
@@ -64,20 +64,19 @@ class ConfiguracaoTests {
         }
     }
 
-    /** A primeira rodada começa junto com o programa: espera até ela aparecer na página. */
+    /** A primeira rodada começa junto com o programa: espera até ela aparecer na página do dia da ação. */
     private static String paginaCom(int porta, String texto) throws IOException, InterruptedException {
-        HttpRequest pedido = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + "/")).build();
+        HttpRequest pedido = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + porta + "/?dia=2026-12-23")).build();
         try (HttpClient cliente = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()) {
             Instant limite = Instant.now().plus(Duration.ofSeconds(15));
-            String pagina;
-            do {
-                pagina = cliente.send(pedido, HttpResponse.BodyHandlers.ofString()).body();
+            while (true) {
+                String pagina = cliente.send(pedido, HttpResponse.BodyHandlers.ofString()).body();
                 if (pagina.contains(texto)) {
                     return pagina;
                 }
+                assertThat(Instant.now()).as("não apareceu na página: %s%n%s", texto, pagina).isBefore(limite);
                 Thread.sleep(50);
-            } while (Instant.now().isBefore(limite));
-            return pagina;
+            }
         }
     }
 }

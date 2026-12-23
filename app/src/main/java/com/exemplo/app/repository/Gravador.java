@@ -1,12 +1,16 @@
 package com.exemplo.app.repository;
 
+import com.exemplo.app.model.Acao;
+import com.exemplo.app.model.Chave;
 import com.exemplo.app.model.Identificador;
 import com.exemplo.app.model.LinhaRecusada;
 import com.exemplo.app.model.Lote;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
+import com.exemplo.app.model.Retorno;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -62,7 +66,8 @@ public class Gravador {
     private void grava(Lote.Linha linha) {
         try {
             linha.pasta().ifPresentOrElse(pasta -> gravaSessao(linha, pasta), () -> gravaSessaoSemPasta(linha.sessao()));
-            linha.usos().forEach(uso -> gravaAcao(uso.codigo(), linha));
+            linha.acoes().forEach(acao -> gravaAcao(acao, linha));
+            linha.retornos().forEach(this::gravaResultado);
         } catch (DataAccessException e) {
             throw foiRestricao(e) ? new LinhaRecusada(e) : e;
         }
@@ -109,16 +114,47 @@ public class Gravador {
                 .update();
     }
 
-    private void gravaAcao(Identificador codigo, Lote.Linha linha) {
-        banco.sql("""
-                INSERT INTO acao (codigo, sessao, instante)
-                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante)
+    /** Só a primeira cópia lida vale: em outra pasta, o mesmo caminho relativo pareceria ser outro arquivo. */
+    private void gravaAcao(Acao acao, Lote.Linha linha) {
+        int novas = banco.sql("""
+                INSERT INTO acao (codigo, sessao, instante, detalhe)
+                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante, :detalhe)
                 ON CONFLICT (codigo) DO NOTHING
                 """)
-                .param("codigo", codigo.valor())
+                .param("codigo", acao.codigo().valor())
                 .param("sessao", linha.sessao().valor())
                 .param("instante", linha.instante().toEpochMilli())
+                .param("detalhe", acao.detalhe().valor())
                 .update();
+        if (novas == 0) {
+            return;
+        }
+        banco.sql("""
+                INSERT INTO efeito (acao, tipo, chave, alvo)
+                VALUES ((SELECT id FROM acao WHERE codigo = :codigo), :tipo, :chave, :alvo)
+                """)
+                .param("codigo", acao.codigo().valor())
+                .param("tipo", nome(acao.tipo()))
+                .param("chave", acao.chave().map(Chave::valor).orElse(""))
+                .param("alvo", acao.chave().isPresent() ? acao.detalhe().valor() : "")
+                .update();
+    }
+
+    /** Se duas cópias do mesmo resultado contarem coisas diferentes, a escolha não depende de qual foi lida primeiro. */
+    private void gravaResultado(Retorno retorno) {
+        banco.sql("""
+                INSERT INTO resultado (acao, situacao, criou) VALUES (:acao, :situacao, :criou)
+                ON CONFLICT (acao) DO UPDATE
+                SET situacao = min(situacao, excluded.situacao), criou = max(criou, excluded.criou)
+                """)
+                .param("acao", retorno.acao().valor())
+                .param("situacao", nome(retorno.resultado()))
+                .param("criou", retorno.criou() ? 1 : 0)
+                .update();
+    }
+
+    private static String nome(Enum<?> valor) {
+        return valor.name().toLowerCase(Locale.ROOT);
     }
 
     private void gravaPosicao(PosicaoLida posicao) {

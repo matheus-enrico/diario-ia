@@ -108,7 +108,10 @@ class PaginasTests extends TesteDoDiario {
         escreve("s1.jsonl", acoes("s1", "/home/ana/loja-api", "2026-12-23T14:30:00.000Z", "toolu_1"));
         rodada.executa();
 
-        for (Resposta pagina : List.of(pede("GET", "/", DAQUI), pede("GET", "/nao-existe", DAQUI),
+        String detalhes = dia("2026-12-23").links().getLast().endereco();
+        assertThat(detalhes).startsWith("/detalhes");
+        for (Resposta pagina : List.of(pede("GET", "/", DAQUI), pede("GET", detalhes, DAQUI),
+                pede("GET", "/?dia=ontem", DAQUI), pede("GET", "/nao-existe", DAQUI),
                 pede("POST", "/", DAQUI), pede("GET", "/teste/quebrada", DAQUI), pede("GET", "/", "Host: mau.exemplo"))) {
             assertThat(pagina.corpo()).contains("href=\"/estilo.css\"")
                     .doesNotContainIgnoringCase("<style", "<script", "style=", "javascript:", "@import")

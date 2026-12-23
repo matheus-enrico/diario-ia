@@ -15,3 +15,59 @@ main {
 a {
     color: #0a58ca;
 }
+
+h2 {
+    font-size: 1.25rem;
+}
+
+h3 {
+    margin-bottom: 0.25rem;
+    font-size: 1rem;
+}
+
+ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.caminho {
+    color: #59636e;
+    font-weight: normal;
+}
+
+.item ul {
+    padding: 0;
+    list-style: none;
+}
+
+.acao {
+    padding: 0.25rem 0;
+}
+
+.detalhe {
+    white-space: pre-wrap;
+}
+
+.resultado {
+    color: #59636e;
+}
+
+nav,
+nav form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.botao,
+button,
+input {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid #59636e;
+    border-radius: 0.375rem;
+    color: inherit;
+    background: #fff;
+    font: inherit;
+    text-decoration: none;
+}

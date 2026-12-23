@@ -21,7 +21,7 @@ for a in range(arquivos):
 PY
 
 banco=$lugar/diario.db
-acoes_em() { grep -oE '[0-9]+ aç(ão|ões)' <<< "$(pagina_da "$1")" | grep -oE '^[0-9]+' || echo 0; }
+acoes_em() { grep -oE 'Rodou [0-9]+ outros? comandos?' <<< "$(pagina_da "$1")" | grep -oE '[0-9]+' || echo 0; }
 
 guardadas=0
 for vez in 1 2 3 4; do

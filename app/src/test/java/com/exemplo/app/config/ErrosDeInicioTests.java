@@ -11,7 +11,12 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.logging.LoggingApplicationListener;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -70,22 +76,46 @@ class ErrosDeInicioTests {
         assertThat(texto).content().startsWith("isto não é um banco");
     }
 
+    /** O programa espera um segundo antes de desistir de um banco: um início depois do outro, eram dez segundos parados. */
     @Test
-    void inicioQueFalhaNaoDeixaTravaNemConexaoAberta() throws IOException {
-        Path banco = Files.writeString(lugar.resolve("texto.db"), "isto não é um banco de dados, só um texto ".repeat(9));
+    void inicioQueFalhaNaoDeixaTravaNemConexaoAberta() throws Exception {
+        String texto = "isto não é um banco de dados, só um texto ".repeat(9);
+        List<Path> bancos = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            bancos.add(Files.writeString(lugar.resolve("texto" + i + ".db"), texto));
+        }
+        Path banco = bancos.getFirst();
         UnixOperatingSystemMXBean sistema = (UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
         assertThatThrownBy(() -> liga("--SQLITE_ARQUIVO=" + banco).close()).isInstanceOf(Exception.class);
 
         long antes = sistema.getOpenFileDescriptorCount();
-        for (int i = 0; i < 10; i++) {
-            assertThatThrownBy(() -> liga("--SQLITE_ARQUIVO=" + banco).close()).isInstanceOf(Exception.class);
+        try (ExecutorService inicios = Executors.newFixedThreadPool(5)) {
+            List<Future<?>> falhas = new ArrayList<>();
+            for (Path ruim : bancos) {
+                falhas.add(inicios.submit(() -> naoAbre(ruim)));
+            }
+            for (Future<?> falha : falhas) {
+                falha.get();
+            }
         }
 
         assertThat(sistema.getOpenFileDescriptorCount()).isLessThan(antes + 10);
+        for (Path ruim : bancos) {
+            ArquivoDoBanco.reserva(ruim).close();
+        }
         Files.delete(banco);
         try (ConfigurableApplicationContext depois = liga("--SQLITE_ARQUIVO=" + banco)) {
             assertThat(depois.isRunning()).isTrue();
         }
+    }
+
+    private void naoAbre(Path banco) {
+        SpringApplication programa = programa();
+        // O log é um só para todos, e já está montado: dois inícios ao mesmo tempo o desmontariam um do outro.
+        programa.setListeners(programa.getListeners().stream()
+                .filter(ouvinte -> !(ouvinte instanceof LoggingApplicationListener)).toList());
+        assertThatThrownBy(() -> programa.run("--SQLITE_ARQUIVO=" + banco).close())
+                .hasStackTraceContaining("Não consegui abrir o banco " + banco);
     }
 
     @Test
@@ -125,9 +155,13 @@ class ErrosDeInicioTests {
 
     /** O que vem em configuracao vale mais do que o padrão daqui. */
     private ConfigurableApplicationContext liga(String... configuracao) {
+        return programa().run(configuracao);
+    }
+
+    private SpringApplication programa() {
         SpringApplication programa = new SpringApplication(AppApplication.class);
         programa.setDefaultProperties(Map.of("PASTA_ENTRADA", lugar.toString(), "SERVER_PORT", "0",
                 "SQLITE_ARQUIVO", lugar.resolve("diario.db").toString()));
-        return programa.run(configuracao);
+        return programa;
     }
 }

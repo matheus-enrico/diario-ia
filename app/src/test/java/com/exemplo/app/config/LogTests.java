@@ -46,6 +46,11 @@ class LogTests {
             espera(saida, "http://localhost:" + porta);
             espera(saida, "arquivo s1.jsonl, linha 2");
             assertThat(pede(porta, "GET", "/")).isEqualTo(200);
+            assertThat(pede(porta, "GET", "/?dia=2026-12-23")).isEqualTo(200);
+            assertThat(pede(porta, "GET", "/?dia=" + marca)).isEqualTo(400);
+            assertThat(pede(porta, "GET", "/detalhes?dia=2026-12-23&projeto=2&linha=outros")).isEqualTo(200);
+            assertThat(pede(porta, "GET", "/detalhes?dia=2026-12-23&projeto=" + marca + "&linha=outros")).isEqualTo(404);
+            assertThat(pede(porta, "GET", "/detalhes?dia=2026-12-23&projeto=2&linha=" + marca)).isEqualTo(404);
             assertThat(pede(porta, "GET", "/" + marca)).isEqualTo(404);
             assertThat(pede(porta, "POST", "/?x=" + marca)).isEqualTo(405);
             assertThat(pede(porta, "GET", "/teste/quebrada?texto=" + marca)).isEqualTo(500);

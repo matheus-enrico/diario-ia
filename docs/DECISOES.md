@@ -49,6 +49,48 @@ Dúvida: o SPEC diz que o banco nasce com 600, mas não o que fazer com um que j
 ### Pedido malfeito recebe a página genérica do Tomcat (#4)
 Dúvida: a página de erro própria vale também para o pedido que o Tomcat recusa sozinho, como o sem `Host`? Escolha: não; ele leva os cabeçalhos de proteção, mas o corpo é o do Tomcat, em inglês. Motivo: navegador não envia pedido assim, e a issue aceita o 400 dele. Fácil de desfazer: sim.
 
+### Texto difícil com segredo é escondido por inteiro, por decisão do dono (#7)
+Dúvida: depois de 4 voltas, cada revisão achava outra combinação de aspas, YAML e lista em que o segredo escapava. Decisão do dono, em comentário na #7: simplificar e, na dúvida, esconder mais.
+- **Caso simples:** forma da seção 4.3 sem aspas dentro de aspas, sem aspas escapadas, sem YAML de várias linhas e sem lista. Só o valor vira `[OCULTO]`, e o resto, com o comando seguinte, fica à vista.
+- **Caso difícil:** qualquer forma de segredo no mesmo texto que um desses, ou sem certeza de onde o segredo termina. O texto inteiro vira `[OCULTO]`.
+- **Sem segredo no texto:** nada muda.
+- A ação continua contada, na linha certa. Efeito, resultado e chaves de comparação são calculados antes de esconder.
+
+Combinação difícil escondida por inteiro não é erro. Segredo à vista, texto que trava e texto comum escondido são. Alternativa: mais uma volta só com os quatro erros. Fácil de desfazer: só para registros ainda não lidos.
+
+Continua valendo o limite do SPEC (4.9): a troca reconhece formas conhecidas e não garante tudo. Valor montado por variável, por pedaços colados (`"a"'b'\c`) ou por outro programa pode sobrar em parte.
+
+Escolhas dentro da regra:
+- Seguem a letra da seção 4.3 e perdem o valor, mesmo sem segredo: `max_tokens: 4096`, `token == null`, `http://localhost:5173/@vite/client` e o endereço com porta e um e-mail na consulta (`http://localhost:8080/usuarios?email=...`).
+- Um `[` de teste do terminal conta como lista: `[ "$PWD" = /x ] && PWD=x` some inteiro.
+- Ler a pasta atual, com `$PWD` ou `$(pwd)`, não é dar nome a uma senha: `docker run -v "$(pwd)":/app` fica igual.
+- Some o texto inteiro quando o valor não é o que vem logo depois do sinal: há um tipo no meio (`token: string = "x"`, `var token *string = x`), mais de um valor (`token = a || "x"`, `user, token = "ana", "x"`) ou o valor está na linha de baixo (`token:`) ou no campo ao lado (`name: TOKEN` e `value: x`).
+- O `-u` só é do curl até o comando dele acabar, em `&&`, `||`, `;`, `|`, `&` ou quebra de linha, fora de aspas e de parênteses. Um `&` colado dos dois lados não conta, porque pode ser de um endereço sem aspas (`?a=1&b=2`), nem a quebra de linha antes de um traço, que é opção ou item de lista.
+- Se há um segredo depende só do que está em volta dele: o nome, o sinal e um valor depois. O estado das aspas só escolhe entre trocar o valor e esconder o texto inteiro. Com aspa que talvez não seja do terminal (`don't`, `5"`, `$'...'`) ou que não fecha, qualquer segredo esconde o texto inteiro.
+- Com uma aspa dessas e um `curl` no texto, não dá para saber onde o comando dele acaba: um `-u a:b` de outro programa, como o `rsync`, também some com o texto inteiro. A hora do `date -u +%H:%M` e os números do `docker -u 1000:1000` ficam.
+- Numa pergunta em várias linhas com uma aspa dessas (`"don't` numa linha e `Senha:"` na outra), o texto inteiro some.
+- `pwd: $(pwd)` e `PWD=$PWD` ficam iguais: o valor é a pasta atual.
+- `Authorization` só é garantido com `Bearer` e `Basic`, como o SPEC pede. Em outros esquemas pode sumir só a primeira palavra.
+
+O dono mudou depois o que encerra a tarefa (topo da #7): só reprova segredo de forma escrita na 4.3 à vista num comando que alguém escreveria de verdade, texto que trava a leitura e mudança nos três exemplos de texto comum do SPEC. Esconder demais em outro texto, caso só de sorteio e forma fora da 4.3 são limites conhecidos.
+
+Limites conhecidos, para o README (#19). Ficam à vista, porque a 4.3 só lista nome com `=` ou `:` e opções de comando:
+- `aws configure set aws_secret_access_key x`, `npm config set ..._authToken x`, `gh secret set NOME --body x`, `sshpass -p x`, `redis-cli -a x`, `ALTER USER ... PASSWORD 'x'`, `<password>x</password>`, `#define TOKEN "x"`, `token <- "x"`, `Map.of("password", "x")`, `set -x PASSWORD x` do fish, `jq --arg senha x` e `a senha é: x`.
+- Nome com ponto (`api.key=x`), sinal codificado (`token%3Dx`), `curl` guardado numa variável (`$C -u ana:x`) ou lendo a senha de outro lugar (`curl -K -`).
+- `curl -d '...; ...' -u ana:x` dentro de outro comando entre aspas, com aspas escapadas na senha e aspas que não fecham antes (`# the '90s`) e depois (`# 5" de tela`): 2 casos em 3 milhões de sorteios.
+- Um texto colado em duas linhas (`"a" \` e, embaixo, `"b"`).
+
+Somem sem ter segredo, pela regra do dono de nome sensível junto de lista ou YAML, ou por seguirem a letra da 4.3: `const [token, setToken] = useState("")`, `secretKeyRef:` com `name:` embaixo, `awk '/token:/ ...'` e `rg 'Authorization: Bearer'`. Um `git -c credential.helper= push` perde o `push`. Em HCL, `default = "x"` some se o nome da variável é sensível.
+
+### O esquema inicial do banco muda no próprio `001.sql` até a primeira entrega (#7)
+Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquema inicial. Escolha: mudar o inicial. Motivo: nenhuma versão foi entregue, então não há banco de ninguém para converter. Depois da entrega, toda mudança tem de migrar. Fácil de desfazer: sim.
+
+### Escolhas menores da #7
+- Site conta mesmo se o acesso falhou: o SPEC só exige sucesso para arquivos.
+- A linha do último tipo diz "Rodou 3 outros comandos".
+- Dia só com ações recusadas ou alterações que falharam diz "Nada deste dia entrou no resumo" e continua na navegação.
+- Coisa colada depois de um segredo sem aspas (`SENHA=abc;meu-script x`, `?token=abc&x=1`) pode ser parte dele: some o texto inteiro.
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

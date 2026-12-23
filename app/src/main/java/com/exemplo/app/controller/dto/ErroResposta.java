@@ -3,6 +3,11 @@ package com.exemplo.app.controller.dto;
 /** O que a página de erro diz a quem usa. */
 public record ErroResposta(String titulo, String explicacao) {
 
+    public static final ErroResposta DATA_ERRADA = new ErroResposta("Data não entendida",
+            "Escreva uma data que exista, com ano, mês e dia, assim: /?dia=2026-12-23.");
+    public static final ErroResposta PROJETO_NAO_ENCONTRADO = new ErroResposta("Projeto não encontrado",
+            "Este projeto não existe no diário.");
+
     public static ErroResposta de(int codigo) {
         return switch (codigo) {
             case 403 -> new ErroResposta("Pedido recusado",

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="'Detalhes de ' + ${detalhes.projeto()} + ' - Diário de IA'"></title>
+    <link rel="stylesheet" href="/estilo.css"/>
+</head>
+<body>
+<main>
+    <p><a th:href="@{/(dia=${detalhes.data()})}">Voltar para o dia</a></p>
+    <h1 th:text="${detalhes.projeto()}"></h1>
+    <p class="caminho" th:if="${detalhes.caminho() != null}" th:text="${detalhes.caminho()}"></p>
+    <p><time th:datetime="${detalhes.data()}" th:text="${detalhes.dia()}"></time></p>
+    <p th:if="${detalhes.frase() == null}">Nada nesta linha neste dia.</p>
+    <th:block th:unless="${detalhes.frase() == null}">
+        <h2 th:text="${detalhes.frase()}"></h2>
+        <p class="quantidade" th:text="${detalhes.quantidade()}"></p>
+        <section class="item" th:each="item : ${detalhes.itens()}">
+            <h3 class="alvo" th:if="${item.alvo() != null}" th:text="${item.alvo()}"></h3>
+            <ul>
+                <li class="acao" th:each="acao : ${item.acoes()}">
+                    <time th:text="${acao.hora()}"></time>
+                    <span class="tipo" th:text="${acao.tipo()}"></span>
+                    <code class="detalhe" th:if="${acao.detalhe() != null}" th:text="${acao.detalhe()}"></code>
+                    <span class="resultado" th:text="${acao.resultado()}"></span>
+                </li>
+            </ul>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>

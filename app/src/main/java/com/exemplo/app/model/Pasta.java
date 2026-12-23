@@ -10,6 +10,6 @@ public record Pasta(Chave chave, TextoSeguro caminho) {
             fim--;
         }
         TextoCru normalizado = new TextoCru(caminho.substring(0, fim));
-        return new Pasta(Chave.de(normalizado), Mascara.esconde(normalizado));
+        return new Pasta(Chave.de(normalizado), TextoSeguro.deCaminho(normalizado));
     }
 }

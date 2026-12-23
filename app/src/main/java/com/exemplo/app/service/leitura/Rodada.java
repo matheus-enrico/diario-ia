@@ -3,6 +3,7 @@ package com.exemplo.app.service.leitura;
 import com.exemplo.app.client.claudecode.Achados;
 import com.exemplo.app.client.claudecode.PastaDeRegistros;
 import com.exemplo.app.client.claudecode.Registro;
+import com.exemplo.app.model.Acao;
 import com.exemplo.app.model.Erro;
 import com.exemplo.app.model.LinhaLida;
 import com.exemplo.app.model.LinhaRecusada;
@@ -97,6 +98,6 @@ public class Rodada {
 
     private static Lote.Linha linha(LinhaLida lida) {
         return new Lote.Linha(lida.numero(), lida.sessao(), lida.instante(), lida.deSubagente(),
-                lida.pasta().map(Pasta::de), lida.usos());
+                lida.pasta().map(Pasta::de), lida.usos().stream().map(Acao::de).toList(), lida.retornos());
     }
 }

@@ -14,7 +14,8 @@ trap limpa EXIT
 
 falha() { echo "$*"; exit 1; }
 porta_livre() { python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-pagina_da() { curl -sf --noproxy '*' -m 5 "http://localhost:$1/" | sed 's/<[^>]*>/ /g' | tr -s ' \n' ' '; }
+# O dia dos registros que os roteiros usam.
+pagina_da() { curl -sf --noproxy '*' -m 5 "http://localhost:$1/?dia=2026-12-23" | sed 's/<[^>]*>/ /g' | tr -s ' \n' ' '; }
 
 liga() { # liga <nome> <banco> <porta> [opções do java...]: em segundo plano, com o log em $lugar/<nome>.log e o processo em $copia
   local nome=$1 banco=$2 porta=$3

@@ -1,0 +1,52 @@
+package com.exemplo.app.controller;
+
+import com.exemplo.app.controller.dto.ErroResposta;
+import com.exemplo.app.model.Linha;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
+
+/** Lê o que vem no endereço das páginas. O que falta chega nulo, e é tratado como mal escrito. */
+final class Endereco {
+
+    private static final Pattern DATA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+    private static final Pattern PROJETO = Pattern.compile("\\d{1,18}");
+
+    private Endereco() {
+    }
+
+    static LocalDate data(String texto) {
+        // O Java também lê datas como +12026-01-01, que não é o que a página ensina a escrever.
+        if (texto != null && DATA.matcher(texto).matches()) {
+            try {
+                return LocalDate.parse(texto);
+            } catch (DateTimeException e) {
+                throw (PedidoRecusado) dataErrada().initCause(e);
+            }
+        }
+        throw dataErrada();
+    }
+
+    static long projeto(String texto) {
+        if (texto == null || !PROJETO.matcher(texto).matches()) {
+            throw projetoNaoEncontrado();
+        }
+        return Long.parseLong(texto);
+    }
+
+    static Linha linha(String texto) {
+        return Arrays.stream(Linha.values()).filter(linha -> linha.name().toLowerCase(Locale.ROOT).equals(texto)).findFirst()
+                .orElseThrow(() -> new PedidoRecusado(HttpStatus.NOT_FOUND, ErroResposta.de(HttpStatus.NOT_FOUND.value())));
+    }
+
+    static PedidoRecusado projetoNaoEncontrado() {
+        return new PedidoRecusado(HttpStatus.NOT_FOUND, ErroResposta.PROJETO_NAO_ENCONTRADO);
+    }
+
+    private static PedidoRecusado dataErrada() {
+        return new PedidoRecusado(HttpStatus.BAD_REQUEST, ErroResposta.DATA_ERRADA);
+    }
+}

@@ -22,7 +22,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ProtecaoTests extends TesteDoDiario {
 
     private static final String DAQUI = "Host: localhost";
-    private static final List<String> ROTAS = List.of("/", "/nao-existe", "/estilo.css", "/error", "/teste/quebrada");
+    private static final String DETALHES = "/detalhes?dia=2026-12-23&projeto=1&linha=outros";
+    private static final List<String> ROTAS = List.of("/", "/?dia=2026-12-23", DETALHES, "/nao-existe", "/estilo.css", "/error", "/teste/quebrada");
 
     @Test
     void enderecoDeOutroSiteSempreRecusado() throws Exception {
@@ -113,6 +114,9 @@ class ProtecaoTests extends TesteDoDiario {
         String consulta = "Access-Control-Request-Method: GET";
         Map<String, Resposta> respostas = new LinkedHashMap<>();
         respostas.put("200", pede("GET", "/", DAQUI));
+        respostas.put("200 detalhes", pede("GET", DETALHES, DAQUI));
+        respostas.put("400 data errada", pede("GET", "/?dia=ontem", DAQUI));
+        respostas.put("404 projeto", pede("GET", DETALHES.replace("projeto=1", "projeto=999999"), DAQUI));
         respostas.put("200 HEAD", pede("HEAD", "/", DAQUI));
         respostas.put("200 com X-Forwarded-Host", pede("GET", "/", DAQUI, "X-Forwarded-Host: mau.exemplo"));
         respostas.put("200 com Origin", pede("GET", "/", DAQUI, "Origin: http://localhost"));
