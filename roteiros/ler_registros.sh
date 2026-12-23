@@ -20,15 +20,18 @@ espera() { # espera <texto>
 }
 
 pagina > /dev/null || { echo "A página não respondeu."; exit 1; }
-espera "loja-api 6 ações"
-espera "blog 2 ações"
+espera " loja-api 6 ações "
+espera " blog 2 ações "
 
 mkdir -p "$pasta"
-{ acao s1 loja a1; acao s1 loja a2; } > "$pasta/s1.jsonl"
-acao s2 site a3 > "$pasta/s2.jsonl"
-espera " loja-$marca 2 ações"
-espera " site-$marca 1 ação"
+# Caminho principal junto dos erros mais comuns: linha quebrada, ação repetida e última linha sem quebra.
+{ acao s1 loja a1; echo 'isto nao e json'; acao s1 loja a2; } > "$pasta/s1.jsonl"
+acao s1 loja a5 | tr -d '\n' >> "$pasta/s1.jsonl"
+{ acao s1 loja a1; acao s2 site a3; } > "$pasta/s2.jsonl"
+espera " loja-$marca 2 ações "
+espera " site-$marca 1 ação "
 
+printf '\n' >> "$pasta/s1.jsonl"
 acao s1 loja a4 >> "$pasta/s1.jsonl"
-espera " loja-$marca 3 ações"
-espera " site-$marca 1 ação"
+espera " loja-$marca 4 ações "
+espera " site-$marca 1 ação "

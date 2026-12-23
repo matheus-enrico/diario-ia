@@ -89,6 +89,35 @@ class ContinuacaoTests extends TesteDoDiario {
     }
 
     @Test
+    void arquivoComMesmoTamanhoEOutroComecoELidoDoInicioSemDuplicar() throws Exception {
+        escreve("s1.jsonl", acao(1), acao(2));
+        rodada.executa();
+
+        escreve("s1.jsonl", acao(4), acao(2));
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("loja-api 3 ações");
+    }
+
+    @Test
+    void arquivoVazioDepoisRecebeLinhasEIgnoraOutrasExtensoes() throws Exception {
+        FileTime fixa = FileTime.from(Instant.parse("2026-12-01T10:00:00Z"));
+        Path vazio = Files.writeString(ENTRADA.resolve("vazio.jsonl"), "");
+        Files.setLastModifiedTime(vazio, fixa);
+        escreve("ignorado.json", acao(1));
+        escreve("backup.jsonl.bak", acao(2));
+        escreve("a/b/c/fundo.jsonl", acao(3));
+        rodada.executa();
+        assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
+
+        acrescenta("vazio.jsonl", acao(4) + "\n");
+        Files.setLastModifiedTime(vazio, fixa);
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("loja-api 2 ações");
+    }
+
+    @Test
     void arquivoApagadoNaoTiraNadaDaPagina() throws Exception {
         Path registro = escreve("s1.jsonl", acao(1));
         rodada.executa();

@@ -115,4 +115,31 @@ class ProjetoDaSessaoTests extends TesteDoDiario {
                 hostil + " /home/ana/a/" + hostil + " 1 ação", hostil + " /home/ana/b/" + hostil + " 1 ação");
         assertThat(pagina()).contains("&lt;script&gt;").doesNotContain("<script", "<b ");
     }
+
+    @Test
+    void cwdEmBrancoViraPastaDesconhecidaEFalaDeUsuarioVenceSubagenteMaisAntigo() throws Exception {
+        escreve("a.jsonl",
+                acoes("s1", "   ", "2026-12-23T14:00:00.000Z", "toolu_1"),
+                acoes("s2", "/home/ana/pasta desconhecida", "2026-12-23T15:00:00.000Z", "toolu_2"),
+                acoesDeSubagente("s3", LOJA + "/web", "2026-12-23T13:00:00.000Z", "toolu_3"),
+                fala("s3", LOJA, "2026-12-23T18:00:00.000Z"));
+
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly(
+                "pasta desconhecida /home/ana/pasta desconhecida 1 ação",
+                "pasta desconhecida 1 ação",
+                "loja-api 1 ação");
+    }
+
+    @Test
+    void repeticaoDeNomeComProjetoSemAcoesNaoMostraCaminho() throws Exception {
+        escreve("a.jsonl",
+                acoes("s1", "/home/ana/loja/api", "2026-12-23T16:00:00.000Z", "toolu_1"),
+                fala("s2", "/home/bruno/loja/api", "2026-12-23T15:00:00.000Z"));
+
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("api 1 ação");
+    }
 }
