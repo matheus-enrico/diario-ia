@@ -49,6 +49,18 @@ Dúvida: o SPEC diz que o banco nasce com 600, mas não o que fazer com um que j
 ### Pedido malfeito recebe a página genérica do Tomcat (#4)
 Dúvida: a página de erro própria vale também para o pedido que o Tomcat recusa sozinho, como o sem `Host`? Escolha: não; ele leva os cabeçalhos de proteção, mas o corpo é o do Tomcat, em inglês. Motivo: navegador não envia pedido assim, e a issue aceita o 400 dele. Fácil de desfazer: sim.
 
+### O que se exige da troca por `[OCULTO]` (#7)
+Dúvida: a seção 4.3 lista formas, mas um comando de terminal pode escrever cada uma de infinitos jeitos. Escolha: tem de esconder toda forma da 4.3 como uma pessoa ou a IA a escreveria: solta, entre aspas simples ou duplas, com aspas escapadas dentro de outro comando, em JSON, YAML e lista, no começo, no meio e no fim do texto. Na dúvida, esconde a mais. Não é exigido entender tudo o que o terminal entende: valor montado por variável, por texto colado de pedaços (`"a"'b'\c`) ou por outro programa pode sobrar em parte. Motivo: o SPEC (4.9) já diz que a troca reconhece formas conhecidas e não garante tudo; o README vai repetir. Vazamento de forma listada continua sendo erro. Fácil de desfazer: só para registros ainda não lidos.
+
+### O esquema inicial do banco muda no próprio `001.sql` até a primeira entrega (#7)
+Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquema inicial. Escolha: mudar o inicial. Motivo: nenhuma versão foi entregue, então não há banco de ninguém para converter. Depois da entrega, toda mudança tem de migrar. Fácil de desfazer: sim.
+
+### Escolhas menores da #7
+- Site conta mesmo se o acesso falhou: o SPEC só exige sucesso para arquivos.
+- A linha do último tipo diz "Rodou 3 outros comandos".
+- Dia só com ações recusadas ou alterações que falharam diz "Nada deste dia entrou no resumo" e continua na navegação.
+- Comando desconhecido colado depois de um segredo sem aspas (`SENHA=abc;meu-script x`) é escondido junto: pode ser parte do segredo.
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).
