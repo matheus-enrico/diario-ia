@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DiarioService {
 
+    private static final int MAIS_LINHAS = 5;
+
     private final AcaoRepository acoes;
     private final ProjetoRepository projetos;
     private final ResumoRepository resumo;
@@ -48,16 +50,23 @@ public class DiarioService {
         Map<Long, List<Contagem>> contagens = resumo.contagens(periodo).stream().collect(groupingBy(Contagem::projeto));
         Map<Long, List<String>> sites = resumo.sites(periodo).stream()
                 .collect(groupingBy(SiteAcessado::projeto, mapping(SiteAcessado::site, toList())));
-        List<Projeto> comLinhas = projetos.comAcoes(periodo).stream()
-                .filter(projeto -> contagens.containsKey(projeto.id())).toList();
-        Map<String, Long> repeticoes = comLinhas.stream()
+        Set<Long> comFora = resumo.comForaDaContagem(periodo);
+        List<Projeto> comBloco = projetos.comAcoes(periodo).stream()
+                .filter(projeto -> contagens.containsKey(projeto.id()) || comFora.contains(projeto.id())).toList();
+        Map<String, Long> repeticoes = comBloco.stream()
                 .collect(groupingBy(projeto -> NomeDoProjeto.de(projeto).nome(), counting()));
-        List<Dia.Bloco> blocos = comLinhas.stream().map(projeto -> {
+        List<Dia.Bloco> blocos = comBloco.stream().map(projeto -> {
             NomeDoProjeto nome = NomeDoProjeto.de(projeto);
+            List<Contagem> linhas = contagens.getOrDefault(projeto.id(), List.of()).stream()
+                    .sorted(Comparator.comparing(Contagem::linha)).toList();
+            List<String> nomes = sites.getOrDefault(projeto.id(), List.of());
+            int inteiras = linhas.size() > MAIS_LINHAS ? MAIS_LINHAS - 1 : linhas.size();
             return new Dia.Bloco(projeto.id(), repeticoes.get(nome.nome()) > 1 ? nome : nome.semCaminho(),
-                    frases(contagens.get(projeto.id()), sites.getOrDefault(projeto.id(), List.of())));
+                    linhas.stream().limit(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.resumo(linha, nomes))).toList(),
+                    linhas.stream().skip(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.pedaco(linha, nomes))).toList(),
+                    comFora.contains(projeto.id()));
         }).toList();
-        return new Dia(data, blocos, blocos.isEmpty() ? semResumo(periodo) : Dia.Conteudo.RESUMO, vizinhos(periodo));
+        return new Dia(data, blocos, contagens.isEmpty() ? semResumo(periodo) : Dia.Conteudo.RESUMO, vizinhos(periodo));
     }
 
     private Dia.Conteudo semResumo(Periodo periodo) {
@@ -74,10 +83,5 @@ public class DiarioService {
         return new Dia.Vizinhos(acoes.ultimaAntesDe(periodo.inicio()).map(calendario::dia).orElse(null),
                 acoes.primeiraDesde(periodo.fim()).map(calendario::dia).orElse(null),
                 acoes.ultima().map(calendario::dia).orElse(null));
-    }
-
-    private static List<Dia.Frase> frases(List<Contagem> contagens, List<String> sites) {
-        return contagens.stream().sorted(Comparator.comparing(Contagem::linha))
-                .map(contagem -> new Dia.Frase(contagem.linha(), Frases.resumo(contagem, sites))).toList();
     }
 }

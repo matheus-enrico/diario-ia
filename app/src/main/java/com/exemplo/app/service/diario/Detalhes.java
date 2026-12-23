@@ -6,14 +6,25 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
-/** As ações por trás de uma linha do resumo. A frase e a quantidade são nulas quando não há nada nela. */
-public record Detalhes(LocalDate data, NomeDoProjeto projeto, String frase, String quantidade, List<Item> itens) {
+/**
+ * Uma página das ações por trás de uma linha do resumo, ou de tudo o que nenhuma linha conta. A frase e a quantidade são do que
+ * a linha conta, em todas as páginas, e nulas quando ela não conta nada.
+ */
+public record Detalhes(LocalDate data, NomeDoProjeto projeto, String frase, String quantidade, List<Item> itens, int pagina,
+        int paginas) {
 
-    /** O que a linha conta: um arquivo, um site ou uma ação. Só arquivo e site têm alvo. */
-    public record Item(String alvo, List<AcaoDoItem> acoes) {
+    /** De que parte da lista é um item. Só as contadas entram na quantidade. */
+    public enum Grupo {
+        CONTADA,
+        NAO_EXECUTADA,
+        SEM_SUCESSO
+    }
+
+    /** O que a linha conta: um arquivo, um site ou uma ação. Só arquivo e site contados têm alvo. */
+    public record Item(Grupo grupo, String alvo, List<AcaoDoItem> acoes) {
     }
 
     /** O detalhe é nulo quando só repetiria o alvo do item. */
-    public record AcaoDoItem(LocalTime hora, Tipo tipo, String detalhe, Resultado resultado) {
+    public record AcaoDoItem(LocalTime hora, List<Tipo> tipos, String detalhe, Resultado resultado) {
     }
 }

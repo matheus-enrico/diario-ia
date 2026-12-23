@@ -35,7 +35,8 @@ ul {
     font-weight: normal;
 }
 
-.item ul {
+.item ul,
+.avulso ul {
     padding: 0;
     list-style: none;
 }
@@ -44,8 +45,32 @@ ul {
     padding: 0.25rem 0;
 }
 
-.detalhe {
+.detalhe,
+.comeco {
     white-space: pre-wrap;
+}
+
+summary {
+    cursor: pointer;
+}
+
+.abrir {
+    color: #0a58ca;
+    text-decoration: underline;
+}
+
+/* Aberto, o comando inteiro já está embaixo. */
+details[open] .comeco {
+    display: none;
+}
+
+.grupo {
+    margin-top: 1.5rem;
+    font-size: 1.125rem;
+}
+
+.fora {
+    margin: 0.25rem 0 0;
 }
 
 .resultado {

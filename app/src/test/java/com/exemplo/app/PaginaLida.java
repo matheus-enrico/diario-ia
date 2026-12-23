@@ -18,11 +18,8 @@ public record PaginaLida(Document documento) {
                 .parse(new InputSource(new StringReader(html))));
     }
 
-    public record Bloco(String projeto, List<Link> linhas) {
-
-        public List<String> frases() {
-            return linhas.stream().map(Link::texto).toList();
-        }
+    /** As linhas são os links delas; a do "E mais" tem uma frase só e vários links. */
+    public record Bloco(String projeto, List<String> frases, List<Link> linhas, List<Link> fora) {
     }
 
     public record Link(String texto, String endereco) {
@@ -31,7 +28,10 @@ public record PaginaLida(Document documento) {
     /** Os projetos do dia, na ordem da página. */
     public List<Bloco> blocos() {
         return comClasse(documento.getDocumentElement(), "projeto").stream()
-                .map(bloco -> new Bloco(texto(elementos(bloco, "h3", tudo -> true).getFirst()), links(bloco))).toList();
+                .map(bloco -> new Bloco(texto(elementos(bloco, "h3", tudo -> true).getFirst()),
+                        elementos(bloco, "li", tudo -> true).stream().map(PaginaLida::texto).toList(),
+                        elementos(bloco, "li", tudo -> true).stream().flatMap(linha -> links(linha).stream()).toList(),
+                        comClasse(bloco, "fora").stream().flatMap(fora -> links(fora).stream()).toList())).toList();
     }
 
     /** Cada projeto com as frases dele: "loja-api: Criou 1 arquivo; Acessou o site spring.io". */

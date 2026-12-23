@@ -3,7 +3,9 @@ package com.exemplo.app.service.diario;
 import static java.util.stream.Collectors.joining;
 
 import com.exemplo.app.model.Contagem;
+import com.exemplo.app.model.Linha;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -26,6 +28,12 @@ final class Frases {
             case SITES -> sites(sites);
             case OUTROS -> "Rodou " + conta(contagem.unidades(), "outro comando", "outros comandos");
         };
+    }
+
+    /** A linha como um pedaço do "E mais". */
+    static String pedaco(Contagem contagem, List<String> sites) {
+        String frase = contagem.linha() == Linha.SITES ? "acessou " + quantidade(contagem) : resumo(contagem, sites);
+        return frase.substring(0, 1).toLowerCase(Locale.ROOT) + frase.substring(1);
     }
 
     static String quantidade(Contagem contagem) {

@@ -24,7 +24,7 @@ public class ProjetoRepository {
                 .query(ProjetoRepository::projeto).optional();
     }
 
-    /** Os que tiveram alguma ação no período, em ordem do que teve a mais recente. */
+    /** Os que tiveram alguma ação no período, em ordem do que teve a mais recente. Os que só tiveram recusadas vêm por último. */
     public List<Projeto> comAcoes(Periodo periodo) {
         return banco.sql("""
                 SELECT projeto.id, projeto.pasta
@@ -32,9 +32,10 @@ public class ProjetoRepository {
                 JOIN sessao ON sessao.id = acao.sessao
                 JOIN projeto ON projeto.id = sessao.projeto
                 LEFT JOIN resultado ON resultado.acao = acao.codigo
-                WHERE acao.instante >= :inicio AND acao.instante < :fim AND resultado.situacao IS NOT 'nao_executada'
+                WHERE acao.instante >= :inicio AND acao.instante < :fim
                 GROUP BY projeto.id
-                ORDER BY max(acao.instante) DESC, projeto.pasta, projeto.chave
+                ORDER BY max(CASE WHEN resultado.situacao IS NOT 'nao_executada' THEN acao.instante END) DESC NULLS LAST,
+                         max(acao.instante) DESC, projeto.pasta, projeto.chave
                 """)
                 .param("inicio", periodo.inicio().toEpochMilli())
                 .param("fim", periodo.fim().toEpochMilli())

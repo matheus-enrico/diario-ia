@@ -3,31 +3,42 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title th:text="'Detalhes de ' + ${detalhes.projeto()} + ' - Diário de IA'"></title>
+    <title th:text="'Detalhes de ' + ${detalhes.projeto().nome()} + ' - Diário de IA'"></title>
     <link rel="stylesheet" href="/estilo.css"/>
 </head>
 <body>
 <main>
     <p><a th:href="@{/(dia=${detalhes.data()})}">Voltar para o dia</a></p>
-    <h1 th:text="${detalhes.projeto()}"></h1>
-    <p class="caminho" th:if="${detalhes.caminho() != null}" th:text="${detalhes.caminho()}"></p>
+    <h1 th:text="${detalhes.projeto().nome()}"></h1>
+    <p class="caminho" th:if="${detalhes.projeto().caminho() != null}" th:text="${detalhes.projeto().caminho()}"></p>
     <p><time th:datetime="${detalhes.data()}" th:text="${detalhes.dia()}"></time></p>
-    <p th:if="${detalhes.frase() == null}">Nada nesta linha neste dia.</p>
-    <th:block th:unless="${detalhes.frase() == null}">
-        <h2 th:text="${detalhes.frase()}"></h2>
-        <p class="quantidade" th:text="${detalhes.quantidade()}"></p>
-        <section class="item" th:each="item : ${detalhes.itens()}">
+    <h2 th:if="${detalhes.titulo() != null}" th:text="${detalhes.titulo()}"></h2>
+    <p class="quantidade" th:if="${detalhes.quantidade() != null}" th:text="${detalhes.quantidade()}"></p>
+    <p th:if="${detalhes.quantidade() == null and detalhes.paginas().linha() != 'fora'}">Nada nesta linha neste dia.</p>
+    <p th:if="${detalhes.grupos().isEmpty() and detalhes.paginas().linha() == 'fora'}">Nada ficou fora da contagem neste dia.</p>
+    <th:block th:each="grupo : ${detalhes.grupos()}">
+        <h3 class="grupo" th:if="${grupo.titulo() != null}" th:text="${grupo.titulo()}"></h3>
+        <section th:class="${grupo.titulo() == null ? 'item' : 'avulso'}" th:each="item : ${grupo.itens()}">
             <h3 class="alvo" th:if="${item.alvo() != null}" th:text="${item.alvo()}"></h3>
             <ul>
                 <li class="acao" th:each="acao : ${item.acoes()}">
                     <time th:text="${acao.hora()}"></time>
                     <span class="tipo" th:text="${acao.tipo()}"></span>
-                    <code class="detalhe" th:if="${acao.detalhe() != null}" th:text="${acao.detalhe()}"></code>
+                    <code class="detalhe" th:if="${acao.detalhe() != null and acao.comeco() == null}" th:text="${acao.detalhe()}"></code>
+                    <details th:if="${acao.comeco() != null}">
+                        <summary><code class="comeco" th:text="${acao.comeco()}"></code> <span class="abrir">Ver inteiro</span></summary>
+                        <code class="detalhe" th:text="${acao.detalhe()}"></code>
+                    </details>
                     <span class="resultado" th:text="${acao.resultado()}"></span>
                 </li>
             </ul>
         </section>
     </th:block>
+    <nav aria-label="Páginas" th:if="${detalhes.paginas().total() > 1}">
+        <a class="botao" th:if="${detalhes.paginas().anterior() != null}" th:href="@{/detalhes(dia=${detalhes.data()},projeto=${detalhes.projeto().codigo()},linha=${detalhes.paginas().linha()},pagina=${detalhes.paginas().anterior()})}">Página anterior</a>
+        <span class="pagina" th:text="'Página ' + ${detalhes.paginas().atual()} + ' de ' + ${detalhes.paginas().total()}"></span>
+        <a class="botao" th:if="${detalhes.paginas().seguinte() != null}" th:href="@{/detalhes(dia=${detalhes.data()},projeto=${detalhes.projeto().codigo()},linha=${detalhes.paginas().linha()},pagina=${detalhes.paginas().seguinte()})}">Página seguinte</a>
+    </nav>
 </main>
 </body>
 </html>

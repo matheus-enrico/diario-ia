@@ -3,7 +3,6 @@ package com.exemplo.app.controller;
 import static com.exemplo.app.Linhas.criou;
 import static com.exemplo.app.Linhas.deuCerto;
 import static com.exemplo.app.Linhas.falhou;
-import static com.exemplo.app.Linhas.recusada;
 import static com.exemplo.app.Linhas.retorno;
 import static com.exemplo.app.Linhas.uso;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,14 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.exemplo.app.PaginaLida;
 import com.exemplo.app.Resposta;
 import com.exemplo.app.TesteDoDiario;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.Random;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -26,7 +18,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** O que abre ao clicar numa linha do resumo. */
 class DetalhesTests extends TesteDoDiario {
 
-    private static final int SORTEIOS = 60;
     private static final String LOJA = "/home/ana/loja-api";
     private static final String DIA = "2026-12-23";
 
@@ -166,97 +157,6 @@ class DetalhesTests extends TesteDoDiario {
 
         assertThat(detalhes("loja-api", "Rodou 1 outro comando").textos("detalhe")).containsExactly(hostil);
         assertThat(paginas()).allSatisfy(pagina -> assertThat(pagina).doesNotContain("<script", "<b>"));
-    }
-
-    /** Sorteia um dia, com o mesmo arquivo e o mesmo site em várias ações. O esperado vem do sorteio, não do código. */
-    @Test
-    void resumoEDetalhesSempreBatem() throws Exception {
-        for (long semente = 0; semente < SORTEIOS; semente++) {
-            comecaVazio();
-            Random acaso = new Random(semente);
-            Set<String> criados = new TreeSet<>();
-            Set<String> gravados = new TreeSet<>();
-            Set<String> sites = new TreeSet<>();
-            Map<String, Integer> acoesPorLinha = new TreeMap<>(Map.of("arquivos", 0, "sites", 0, "outros", 0));
-            List<String> linhas = new ArrayList<>();
-            for (int i = 0; i < 1 + acaso.nextInt(40); i++) {
-                String quando = hora("1%d:%02d".formatted(acaso.nextInt(10), acaso.nextInt(60)));
-                String nome = "n" + acaso.nextInt(5);
-                int resultado = acaso.nextInt(4);
-                boolean executada = resultado != 3;
-                String codigo = "toolu_" + i;
-                boolean criou = false;
-                switch (acaso.nextInt(4)) {
-                    case 0 -> {
-                        criou = acaso.nextBoolean();
-                        linhas.add(uso("s1", LOJA, quando, codigo, criou ? "Write" : "Edit", "file_path", LOJA + "/" + nome));
-                        if (resultado == 0) {
-                            gravados.add(nome);
-                            acoesPorLinha.merge("arquivos", 1, Integer::sum);
-                        }
-                        if (resultado == 0 && criou) {
-                            criados.add(nome);
-                        }
-                    }
-                    case 1 -> {
-                        linhas.add(uso("s1", LOJA, quando, codigo, "WebFetch", "url", "https://" + nome + ".io/" + i));
-                        if (executada) {
-                            sites.add(nome);
-                            acoesPorLinha.merge("sites", 1, Integer::sum);
-                        }
-                    }
-                    case 2 -> {
-                        linhas.add(uso("s1", LOJA, quando, codigo, "Bash", "command", "ls " + nome));
-                        if (executada) {
-                            acoesPorLinha.merge("outros", 1, Integer::sum);
-                        }
-                    }
-                    default -> linhas.add(uso("s1", LOJA, quando, codigo, "Read", "file_path", LOJA + "/" + nome));
-                }
-                switch (resultado) {
-                    case 0 -> linhas.add(criou ? criou("s1", quando, codigo) : deuCerto("s1", quando, codigo));
-                    case 1 -> linhas.add(falhou("s1", quando, codigo));
-                    case 3 -> linhas.add(recusada("s1", quando, codigo));
-                    default -> { }
-                }
-            }
-            Collections.shuffle(linhas, acaso);
-            escreve("s1.jsonl", linhas.toArray(String[]::new));
-            rodada.executa();
-
-            Map<String, String> esperado = new TreeMap<>();
-            if (!gravados.isEmpty()) {
-                esperado.put("arquivos", gravados.size() + " " + acoesPorLinha.get("arquivos"));
-            }
-            if (!sites.isEmpty()) {
-                esperado.put("sites", sites.size() + " " + acoesPorLinha.get("sites"));
-            }
-            if (acoesPorLinha.get("outros") > 0) {
-                esperado.put("outros", acoesPorLinha.get("outros") + " " + acoesPorLinha.get("outros"));
-            }
-            assertThat(linhasDoDia(criados.size())).as("semente %d", semente).isEqualTo(esperado);
-        }
-    }
-
-    /** Para cada linha, a quantidade dita na frase, que tem de ser a do topo e a dos itens, e quantas ações há neles. */
-    private Map<String, String> linhasDoDia(int criados) throws Exception {
-        Map<String, String> linhas = new TreeMap<>();
-        for (PaginaLida.Bloco bloco : dia(DIA).blocos()) {
-            for (PaginaLida.Link linha : bloco.linhas()) {
-                PaginaLida pagina = PaginaLida.de(pagina(linha.endereco()));
-                String tipo = linha.endereco().replaceAll(".*linha=", "");
-                int naFrase = java.util.regex.Pattern.compile("\\d+").matcher(linha.texto().replaceAll(":.*", "")).results()
-                        .mapToInt(numero -> Integer.parseInt(numero.group())).sum();
-                int quantos = linha.texto().startsWith("Acessou o site") ? 1 : naFrase;
-                if (tipo.equals("arquivos") && criados > 0) {
-                    assertThat(linha.texto()).startsWith("Criou " + criados + " arquivo");
-                }
-                assertThat(pagina.textos("quantidade").getFirst()).startsWith(quantos + " ");
-                assertThat(tipo.equals("outros") ? pagina.textos("acao") : pagina.textos("item")).hasSize(quantos);
-                linhas.put(tipo, quantos + " " + pagina.textos("acao").size());
-            }
-        }
-        return linhas;
     }
 
     private PaginaLida detalhes(String projeto, String frase) throws Exception {

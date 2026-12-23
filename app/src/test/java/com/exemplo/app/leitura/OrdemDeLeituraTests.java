@@ -43,7 +43,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
         }
     }
 
-    /** Cada projeto com todas as ações que contam: "/x/a1: 14:30 criou sucesso". */
+    /** Cada projeto com todas as ações que contam, "/x/a1: 14:30 criou sucesso", e as que não: "fora: 14:30 leu /x/a1 não executada". */
     private Map<String, List<String>> acoesNosDetalhes() throws Exception {
         Map<String, List<String>> acoes = new TreeMap<>();
         for (PaginaLida.Bloco bloco : dia("2026-12-23").blocos()) {
@@ -56,6 +56,9 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                     String alvo = String.join("", alvos.get(i));
                     itens.get(i).forEach(acao -> doProjeto.add(alvo + ": " + acao));
                 }
+            }
+            for (PaginaLida.Link fora : bloco.fora()) {
+                PaginaLida.de(pagina(fora.endereco())).textos("acao").forEach(acao -> doProjeto.add("fora: " + acao));
             }
             Collections.sort(doProjeto);
         }
@@ -87,7 +90,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
         private final Random acaso;
         private final List<List<String>> arquivos = new ArrayList<>();
         private final Map<String, List<String>> esperado = new TreeMap<>();
-        private final List<String> contadas = new ArrayList<>();
+        private final List<String> mostradas = new ArrayList<>();
         private int acoes;
 
         Sorteio(Random acaso) {
@@ -115,7 +118,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             String projeto = "projeto-ção" + acaso.nextInt(3);
             String pasta = "/home/ana/" + projeto;
             int caso = acaso.nextInt(4);
-            contadas.clear();
+            mostradas.clear();
             int dono = 100 + acaso.nextInt(100);
             if (caso == 0) {
                 projeto = "pasta desconhecida";
@@ -131,7 +134,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                 engana(quantos(), dono + 1, (enganosa, hora) -> daIa(sessao, enganosa, hora, false));
                 engana(quantos(), 0, (enganosa, hora) -> daIa(sessao, enganosa, hora, true));
             }
-            esperado.computeIfAbsent(projeto, novo -> new ArrayList<>()).addAll(contadas);
+            esperado.computeIfAbsent(projeto, novo -> new ArrayList<>()).addAll(mostradas);
         }
 
         private int quantos() {
@@ -171,11 +174,19 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             boolean executada = !resultado.equals("não executada");
             boolean gravou = resultado.equals("sucesso") || resultado.equals("criou");
             String fim = resultado.equals("criou") ? "sucesso" : resultado;
+            String comeco = "fora: " + quando;
             switch (ferramenta) {
-                case 0, 1 -> conta(gravou, "/x/" + nome + ": " + quando + (resultado.equals("criou") ? " criou " : " alterou ") + fim);
-                case 2 -> conta(executada, nome + ".io: " + quando + " acessou site " + fim);
-                case 3 -> conta(executada, ": " + quando + " outro comando ls " + nome + " " + fim);
-                default -> { }
+                case 0, 1 -> mostradas.add(gravou
+                        ? "/x/" + nome + ": " + quando + (resultado.equals("criou") ? " criou " : " alterou ") + fim
+                        : comeco + " alterou /x/" + nome + " " + fim);
+                case 2 -> mostradas.add(executada ? nome + ".io: " + quando + " acessou site " + fim
+                        : comeco + " acessou site " + nome + ".io " + fim);
+                case 3 -> mostradas.add((executada ? ": " + quando : comeco) + " outro comando ls " + nome + " " + fim);
+                default -> {
+                    if (!executada) {
+                        mostradas.add(comeco + " leu /x/" + nome + " " + fim);
+                    }
+                }
             }
             return switch (ferramenta) {
                 case 0 -> bloco(codigo, "Write", "file_path", "/x/" + nome);
@@ -184,12 +195,6 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                 case 3 -> bloco(codigo, "Bash", "command", "ls " + nome);
                 default -> bloco(codigo, "Read", "file_path", "/x/" + nome);
             };
-        }
-
-        private void conta(boolean entra, String acao) {
-            if (entra) {
-                contadas.add(acao);
-            }
         }
 
         /** Devolve o que a página deve dizer. Sem nenhum resultado, "desconhecido". */

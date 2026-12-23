@@ -7,6 +7,8 @@ import com.exemplo.app.model.Periodo;
 import com.exemplo.app.model.Resultado;
 import com.exemplo.app.model.SiteAcessado;
 import com.exemplo.app.model.Tipo;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -15,7 +17,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** O resumo e os detalhes saem da visão linha_do_dia, só do que é contado: assim não têm como discordar. */
+/** O resumo e os detalhes saem da visão linha_do_dia, com o mesmo filtro: assim não têm como discordar. */
 @Repository
 public class ResumoRepository {
 
@@ -73,7 +75,7 @@ public class ResumoRepository {
                 .list();
     }
 
-    /** As ações de uma linha do resumo, em ordem de horário. No empate, a ordem não depende de qual foi lida primeiro. */
+    /** As ações que uma linha do resumo conta, em ordem de horário. No empate, a ordem não depende de qual foi lida primeiro. */
     public List<AcaoGuardada> acoes(Periodo periodo, long projeto, Linha linhaDoResumo) {
         return banco.sql("""
                 SELECT unidade, alvo, instante, tipo, detalhe, situacao
@@ -85,11 +87,52 @@ public class ResumoRepository {
                 .param("inicio", periodo.inicio().toEpochMilli())
                 .param("fim", periodo.fim().toEpochMilli())
                 .param("projeto", projeto)
-                .param("linha", linhaDoResumo.name().toLowerCase(Locale.ROOT))
-                .query((linha, numero) -> new AcaoGuardada(linha.getString("unidade"), linha.getString("alvo"),
-                        Instant.ofEpochMilli(linha.getLong("instante")), valor(Tipo.class, linha.getString("tipo")),
-                        linha.getString("detalhe"), valor(Resultado.class, linha.getString("situacao"))))
+                .param("linha", nome(linhaDoResumo))
+                .query(ResumoRepository::acao)
                 .list();
+    }
+
+    /**
+     * As que ficaram fora da contagem, primeiro as não executadas, com uma entrada para cada coisa que a ação faria. Aqui a
+     * unidade é sempre a ação.
+     *
+     * @param linhaDoResumo nula para trazer as de todas as linhas
+     */
+    public List<AcaoGuardada> foraDaContagem(Periodo periodo, long projeto, Linha linhaDoResumo) {
+        return banco.sql("""
+                SELECT DISTINCT codigo AS unidade, '' AS alvo, instante, tipo, detalhe, situacao
+                FROM linha_do_dia
+                WHERE instante >= :inicio AND instante < :fim AND grupo <> 'contada'
+                  AND projeto = :projeto AND (:linha IS NULL OR linha = :linha)
+                ORDER BY grupo, instante, codigo
+                """)
+                .param("inicio", periodo.inicio().toEpochMilli())
+                .param("fim", periodo.fim().toEpochMilli())
+                .param("projeto", projeto)
+                .param("linha", linhaDoResumo == null ? null : nome(linhaDoResumo))
+                .query(ResumoRepository::acao)
+                .list();
+    }
+
+    /** Os projetos que têm alguma ação fora da contagem. */
+    public Set<Long> comForaDaContagem(Periodo periodo) {
+        return banco.sql("""
+                SELECT DISTINCT projeto FROM linha_do_dia
+                WHERE instante >= :inicio AND instante < :fim AND grupo <> 'contada'
+                """)
+                .param("inicio", periodo.inicio().toEpochMilli())
+                .param("fim", periodo.fim().toEpochMilli())
+                .query(Long.class).set();
+    }
+
+    private static AcaoGuardada acao(ResultSet linha, int numero) throws SQLException {
+        return new AcaoGuardada(linha.getString("unidade"), linha.getString("alvo"),
+                Instant.ofEpochMilli(linha.getLong("instante")), valor(Tipo.class, linha.getString("tipo")),
+                linha.getString("detalhe"), valor(Resultado.class, linha.getString("situacao")));
+    }
+
+    private static String nome(Linha linha) {
+        return linha.name().toLowerCase(Locale.ROOT);
     }
 
     private static <E extends Enum<E>> E valor(Class<E> tipo, String nome) {

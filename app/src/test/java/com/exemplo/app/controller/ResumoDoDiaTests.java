@@ -134,7 +134,8 @@ class ResumoDoDiaTests extends TesteDoDiario {
                 "is_error":true,"content":[{"type":"text","text":"Permission to use Bash has been denied"}]""", null));
         linhas.add(uso("s1", LOJA, HORA, "toolu_c", "WebFetch", "url", "https://recusado.io"));
         linhas.add(recusada("s1", HORA, "toolu_c"));
-        assertThat(resumo()).isEmpty();
+        // O bloco existe só para levar ao que ficou de fora.
+        assertThat(resumo()).containsExactly("loja-api: ");
         assertThat(dia(DIA).texto()).doesNotContain("atenção", "recusado.txt", "recusado.io", "rm -rf");
 
         // O texto da recusa sem is_error, ou no meio, é de uma ação que aconteceu.
