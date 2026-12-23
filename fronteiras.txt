@@ -1,11 +1,15 @@
 # trecho do caminho => expressão proibida => o que fazer. Motivos em docs/ARQUITETURA.md.
-^app/src/main/java/com/exemplo/app/(?!client/claudecode/) => import (tools\.jackson|com\.fasterxml\.jackson) => Só client/claudecode lê JSON. Receba um Fato pronto.
+^app/src/main/java/com/exemplo/app/(?!client/claudecode/|config/) => import (tools\.jackson|com\.fasterxml\.jackson) => Só client/claudecode lê JSON, e config ajusta o de saída. Receba um Fato pronto.
 ^app/src/main/java/com/exemplo/app/(?!client/claudecode/) => "(tool_use|tool_result|toolUseResult|isSidechain|isMeta|is_error|backgroundTaskId|sessionId)" => O formato do Claude Code fica só em client/claudecode, porque pode mudar sem aviso.
 ^app/src/main/java/com/exemplo/app/client/ => Files\.(write|delete|move|copy|create|set|newOutputStream|newBufferedWriter)|StandardOpenOption\.(WRITE|APPEND|CREATE|DELETE)|RandomAccessFile|FileOutputStream|FileWriter => A pasta de registros é só leitura.
 ^app/src/main/java/com/exemplo/app/(?!controller/mcp/|config/) => import (org\.springframework\.ai|io\.modelcontextprotocol) => Só controller/mcp e config conhecem o MCP. A regra fica no serviço, que a página também usa.
 ^app/src/main/java/com/exemplo/app/(?!repository/|config/) => import (java\.sql|javax\.sql|org\.sqlite|org\.springframework\.jdbc) => SQL fica em repository.
 ^app/src/main/java/com/exemplo/app/repository/ => \.formatted\(|String\.format|StringBuilder => SQL é texto fixo com parâmetros. Filtro opcional: (:projeto IS NULL OR ...).
 ^app/src/main/java/com/exemplo/app/service/comando/ => import (org\.springframework|com\.exemplo\.app\.(client|repository|service\.(?!comando))) => A classificação é função pura: recebe o comando e devolve o que achou.
-^app/src/main/java/com/exemplo/app/(client|service|repository)/ => (?i)\blog(ger)?\.\w+\(.*(getMessage\(|getLocalizedMessage\(|,\s*(e|ex|erro|causa|falha)\s*\)) => A mensagem do erro pode trazer conteúdo do registro. No log vão a classe do erro, o arquivo e a linha.
+^app/src/main/java/ => (?i)\blog(ger)?\.\w+\(.*,\s*(e|ex|t|erro|exc|excecao|causa|falha|throwable)\s*\) => A mensagem do erro pode trazer conteúdo do registro. No log, use Erro.resumo.
+^app/src/main/java/ => getMessage\(\)|getLocalizedMessage\(|printStackTrace\( => A mensagem do erro não vai para log, página nem MCP. Use Erro.resumo ou uma frase fixa.
+^app/src/main/java/com/exemplo/app/client/ => Files\.(isRegularFile|isDirectory|lines|readAllLines|readString|readAllBytes|newBufferedReader|newInputStream)|FileVisitOption|FileInputStream|\.readLine\( => Segue atalho ou carrega a linha inteira. Use os atributos do visitFile, NOFOLLOW_LINKS e leitura em pedaços.
+^app/src/main/java/com/exemplo/app/(?!controller/mcp/RespostaMcp\.java) => CallToolResult\.builder|new (CallToolResult|TextContent)\( => Só RespostaMcp monta resposta: é ela que põe o aviso de histórico e respeita as 20.000 letras.
+^app/src/main/java/ => (?i)@CrossOrigin|CorsConfiguration|CorsRegistry|CorsFilter|Access-Control- => Nenhum outro site pode ler o diário.
 ^app/src/main/java/ => java\.net\.http|URLConnection|RestClient|RestTemplate|WebClient|java\.net\.Socket|\.openStream\( => O programa não faz pedido para fora.
 ^app/src/main/java/ => ProcessBuilder|\.exec\( => Texto de registro nunca vira comando.
