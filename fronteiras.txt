@@ -1,5 +1,5 @@
 # trecho do caminho => expressão proibida => o que fazer. Motivos em docs/ARQUITETURA.md.
-^app/src/main/java/com/exemplo/app/(?!client/claudecode/|config/) => import (tools\.jackson|com\.fasterxml\.jackson) => Só client/claudecode lê JSON, e config ajusta o de saída. Receba um Fato pronto.
+^app/src/main/java/com/exemplo/app/(?!client/claudecode/|config/|controller/mcp/RespostaMcp\.java) => import (tools\.jackson|com\.fasterxml\.jackson) => Só client/claudecode lê JSON; config ajusta o de saída, e RespostaMcp mede. Receba um Fato pronto.
 ^app/src/main/java/com/exemplo/app/(?!client/claudecode/) => "(tool_use|tool_result|toolUseResult|isSidechain|isMeta|is_error|backgroundTaskId|sessionId)" => O formato do Claude Code fica só em client/claudecode, porque pode mudar sem aviso.
 ^app/src/main/java/com/exemplo/app/client/ => Files\.(write|delete|move|copy|create|set|newOutputStream|newBufferedWriter)|StandardOpenOption\.(WRITE|APPEND|CREATE|DELETE)|RandomAccessFile|FileOutputStream|FileWriter => A pasta de registros é só leitura.
 ^app/src/main/java/com/exemplo/app/(?!controller/mcp/|config/) => import (org\.springframework\.ai|io\.modelcontextprotocol) => Só controller/mcp e config conhecem o MCP. A regra fica no serviço, que a página também usa.
@@ -13,3 +13,4 @@
 ^app/src/main/java/ => (?i)@CrossOrigin|CorsConfiguration|CorsRegistry|CorsFilter|Access-Control- => Nenhum outro site pode ler o diário.
 ^app/src/main/java/ => java\.net\.http|URLConnection|RestClient|RestTemplate|WebClient|java\.net\.Socket|\.openStream\( => O programa não faz pedido para fora.
 ^app/src/main/java/ => ProcessBuilder|\.exec\( => Texto de registro nunca vira comando.
+^app/src/main/java/com/exemplo/app/(?!config/) => import ch\.qos\.logback|setDefaultUncaughtExceptionHandler|FailureAnalysisReporter => O que sai no log é decidido num lugar só: config.
