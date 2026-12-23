@@ -21,6 +21,10 @@ class Calendario {
         return LocalDate.now(relogio);
     }
 
+    LocalDate dia(Instant instante) {
+        return LocalDate.ofInstant(instante, relogio.getZone());
+    }
+
     /** Com horário de verão, um dia pode não ter 24 horas nem começar à meia-noite. */
     Periodo periodo(LocalDate dia) {
         return new Periodo(dia.atStartOfDay(relogio.getZone()).toInstant(),

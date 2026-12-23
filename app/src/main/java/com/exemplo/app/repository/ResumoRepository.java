@@ -10,11 +10,12 @@ import com.exemplo.app.model.Tipo;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Tudo sai da visão linha_do_dia, só do que é contado: assim o resumo e os detalhes não têm como discordar. */
+/** O resumo e os detalhes saem da visão linha_do_dia, só do que é contado: assim não têm como discordar. */
 @Repository
 public class ResumoRepository {
 
@@ -37,6 +38,21 @@ public class ResumoRepository {
                 .query((linha, numero) -> new Contagem(linha.getLong("projeto"), valor(Linha.class, linha.getString("linha")),
                         linha.getInt("unidades"), linha.getInt("criados")))
                 .list();
+    }
+
+    /** O que as ações do período fizeram, contando ou não no resumo. As recusadas não fizeram nada. */
+    public Set<Tipo> tipos(Periodo periodo) {
+        return banco.sql("""
+                SELECT DISTINCT efeito.tipo
+                FROM acao
+                JOIN efeito ON efeito.acao = acao.id
+                LEFT JOIN resultado ON resultado.acao = acao.codigo
+                WHERE acao.instante >= :inicio AND acao.instante < :fim AND resultado.situacao IS NOT 'nao_executada'
+                """)
+                .param("inicio", periodo.inicio().toEpochMilli())
+                .param("fim", periodo.fim().toEpochMilli())
+                .query((linha, numero) -> valor(Tipo.class, linha.getString("tipo")))
+                .set();
     }
 
     /** Cada site uma vez por projeto, na ordem do primeiro acesso. */

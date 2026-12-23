@@ -51,3 +51,23 @@ ul {
 .resultado {
     color: #59636e;
 }
+
+nav,
+nav form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.botao,
+button,
+input {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid #59636e;
+    border-radius: 0.375rem;
+    color: inherit;
+    background: #fff;
+    font: inherit;
+    text-decoration: none;
+}

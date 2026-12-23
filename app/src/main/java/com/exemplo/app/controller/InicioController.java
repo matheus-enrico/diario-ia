@@ -25,8 +25,9 @@ class InicioController {
     @GetMapping("/")
     String inicio(@RequestParam(required = false) String dia, Model pagina) {
         LocalDate data = dia == null ? diario.hoje() : Endereco.data(dia);
-        pagina.addAttribute("leitura", LeituraResposta.de(rodada.situacao()));
-        pagina.addAttribute("dia", DiaResposta.de(diario.dia(data)));
+        LeituraResposta leitura = LeituraResposta.de(rodada.situacao());
+        pagina.addAttribute("leitura", leitura);
+        pagina.addAttribute("dia", DiaResposta.de(diario.dia(data), leitura.frase() != null));
         return "inicio";
     }
 }

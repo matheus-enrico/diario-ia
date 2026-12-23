@@ -11,8 +11,20 @@
     <h1>Diário de IA</h1>
     <p class="leitura" role="status" th:if="${leitura.frase() != null}" th:text="${leitura.frase()}"></p>
     <h2><time th:datetime="${dia.data()}" th:text="${dia.titulo()}"></time></h2>
-    <p th:if="${dia.diarioVazio() and leitura.frase() == null}">Nenhuma ação encontrada nos registros.</p>
-    <p th:if="${dia.projetos().isEmpty() and !dia.diarioVazio()}">Nada para mostrar neste dia.</p>
+    <nav aria-label="Dias">
+        <a class="botao" th:if="${dia.anterior() != null}" th:href="@{/(dia=${dia.anterior()})}">Dia anterior</a>
+        <a class="botao" th:if="${dia.seguinte() != null}" th:href="@{/(dia=${dia.seguinte()})}">Dia seguinte</a>
+        <form action="/" method="get">
+            <label for="dia">Ir para o dia</label>
+            <input type="date" id="dia" name="dia" required="required" th:value="${dia.data()}"/>
+            <button type="submit">Ir</button>
+        </form>
+    </nav>
+    <p th:if="${dia.aviso() != null}" th:text="${dia.aviso()}"></p>
+    <p th:if="${dia.ultimo() != null}">
+        <a th:href="@{/(dia=${dia.ultimo().data()})}"
+           th:text="'Ver o último dia com ações: ' + ${dia.ultimo().titulo()}"></a>
+    </p>
     <section class="projeto" th:each="projeto : ${dia.projetos()}">
         <h3>
             <span class="nome" th:text="${projeto.nome()}"></span>

@@ -5,8 +5,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
-/** A página de um dia. O caminho de um projeto é nulo quando o nome basta. */
-public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, boolean diarioVazio) {
+/** A página de um dia. O que não há para mostrar vem nulo: caminho, aviso, dia vizinho e último dia. */
+public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, String aviso, LocalDate anterior,
+        LocalDate seguinte, Ultimo ultimo) {
 
     public record Bloco(long projeto, String nome, String caminho, List<Linha> linhas) {
     }
@@ -14,10 +15,31 @@ public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, b
     public record Linha(String codigo, String frase) {
     }
 
-    public static DiaResposta de(Dia dia) {
-        return new DiaResposta(dia.data(), Textos.dia(dia.data()), dia.projetos().stream()
-                .map(bloco -> new Bloco(bloco.projeto(), bloco.nome().nome(), bloco.nome().caminho(), bloco.linhas().stream()
-                        .map(linha -> new Linha(linha.linha().name().toLowerCase(Locale.ROOT), linha.texto())).toList()))
-                .toList(), dia.diarioVazio());
+    public record Ultimo(LocalDate data, String titulo) {
+    }
+
+    /** @param lendo se a página já conta algo sobre a leitura, que explica melhor por que o diário está vazio */
+    public static DiaResposta de(Dia dia, boolean lendo) {
+        Dia.Vizinhos vizinhos = dia.vizinhos();
+        return new DiaResposta(dia.data(), Textos.dia(dia.data()), dia.projetos().stream().map(DiaResposta::bloco).toList(),
+                aviso(dia.conteudo(), lendo), vizinhos.anterior(), vizinhos.seguinte(),
+                dia.conteudo() == Dia.Conteudo.DIA_VAZIO
+                        ? new Ultimo(vizinhos.ultimo(), Textos.dia(vizinhos.ultimo())) : null);
+    }
+
+    private static Bloco bloco(Dia.Bloco bloco) {
+        return new Bloco(bloco.projeto(), bloco.nome().nome(), bloco.nome().caminho(), bloco.linhas().stream()
+                .map(linha -> new Linha(linha.linha().name().toLowerCase(Locale.ROOT), linha.texto())).toList());
+    }
+
+    private static String aviso(Dia.Conteudo conteudo, boolean lendo) {
+        return switch (conteudo) {
+            case RESUMO -> null;
+            case SO_LEITURAS -> "Neste dia, a IA só leu arquivos.";
+            case NADA_CONTOU -> "Nada deste dia entrou no resumo: tirando as leituras, o que a IA tentou foi recusado, "
+                    + "não deu certo ou ficou sem resultado.";
+            case DIA_VAZIO -> "Nenhuma ação neste dia.";
+            case DIARIO_VAZIO -> lendo ? null : "Nenhuma ação encontrada nos registros.";
+        };
     }
 }

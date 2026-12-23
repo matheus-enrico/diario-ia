@@ -135,7 +135,7 @@ class ResumoDoDiaTests extends TesteDoDiario {
         linhas.add(uso("s1", LOJA, HORA, "toolu_c", "WebFetch", "url", "https://recusado.io"));
         linhas.add(recusada("s1", HORA, "toolu_c"));
         assertThat(resumo()).isEmpty();
-        assertThat(dia(DIA).texto()).doesNotContain("atenção", "recusado");
+        assertThat(dia(DIA).texto()).doesNotContain("atenção", "recusado.txt", "recusado.io", "rm -rf");
 
         // O texto da recusa sem is_error, ou no meio, é de uma ação que aconteceu.
         linhas.add(uso("s1", LOJA, HORA, "toolu_d", "Bash", "command", "cat a"));

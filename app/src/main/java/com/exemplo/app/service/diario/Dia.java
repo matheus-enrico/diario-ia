@@ -4,12 +4,26 @@ import com.exemplo.app.model.Linha;
 import java.time.LocalDate;
 import java.util.List;
 
-/** O que a IA fez num dia. O diário vazio não tem ação em dia nenhum. */
-public record Dia(LocalDate data, List<Bloco> projetos, boolean diarioVazio) {
+/** O que a IA fez num dia, e para onde ir a partir dele. */
+public record Dia(LocalDate data, List<Bloco> projetos, Conteudo conteudo, Vizinhos vizinhos) {
 
     public record Bloco(long projeto, NomeDoProjeto nome, List<Frase> linhas) {
     }
 
     public record Frase(Linha linha, String texto) {
+    }
+
+    /** Os dias com ações mais próximos, e o último de todos. Nulo é não ter. */
+    public record Vizinhos(LocalDate anterior, LocalDate seguinte, LocalDate ultimo) {
+    }
+
+    /** O que há no dia. Sem resumo, diz por quê. */
+    public enum Conteudo {
+        RESUMO,
+        SO_LEITURAS,
+        /** Houve ações, mas foram recusadas ou eram alterações de arquivo que não deram certo. */
+        NADA_CONTOU,
+        DIA_VAZIO,
+        DIARIO_VAZIO
     }
 }
