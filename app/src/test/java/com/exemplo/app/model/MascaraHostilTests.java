@@ -101,6 +101,18 @@ class MascaraHostilTests {
                 .collect(Collectors.joining()) + "a".repeat(QUATRO_MB - 50 * 20_010));
     }
 
+    /** Procurar as repetições de cada segredo custa uma volta pelo texto: com milhares deles diferentes, o tempo iria ao quadrado. */
+    @Test
+    void mascaraAguentaMilharesDeSegredosDiferentes() {
+        List<Caso> casos = new ArrayList<>();
+        for (String forma : List.of("token=a1b2c3d%07d ", "x --password a1b2c3d%07d\n", "https://ana:a1b2c3d%07d@h ", "gh" + "p_a1b2c3d%07d ",
+                "curl -u ana:a1b2c3d%07d h\n")) {
+            casos.add(new Caso(forma, () -> IntStream.range(0, QUATRO_MB / forma.formatted(0).length()).mapToObj(forma::formatted)
+                    .collect(Collectors.joining())));
+        }
+        confereEmParalelo(casos);
+    }
+
     /** O fim, lá longe, serve a todos os começos: cada um não pode procurar por ele de novo. */
     @Test
     void mascaraAguentaUmFimSoParaMuitosComecos() {
