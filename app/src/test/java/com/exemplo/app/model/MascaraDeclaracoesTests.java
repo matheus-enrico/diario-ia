@@ -56,7 +56,7 @@ class MascaraDeclaracoesTests {
             "token = \"V\" # x = 1", "db.password=V⏎a = b", "token: V e segue a frase", "o token: V⏎a = b",
             "{\"password\":\"V\",\"sql\":\"a = 1\"}", "UPDATE t SET token = 'V', x = 1", "login(password=\"V\", user=\"ana\")",
             "curl -H X-Api-Key:V https://x.exemplo/?a=1", "curl -H \"X-Api-Key: V\" -d \"a = b\" x", "token: V && X=1 mvn test",
-            "token: V a == b", "TOKEN=V X=1 mvn test", "TOKEN=V || ls", "const token = 'V'; const a = b || 'c';"})
+            "token: V a == b", "token: V X=\"1\" mvn test", "TOKEN=V X=1 mvn test", "TOKEN=V || ls", "const token = 'V'; const a = b || 'c';"})
     void valorLogoDepoisDoSinalSaiSozinho(String forma) {
         confere(forma, forma.replace("V", O));
     }
