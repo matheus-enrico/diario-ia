@@ -44,7 +44,7 @@ Pacote base `com.exemplo.app`. As camadas são as de `memoria/java.md`.
 | Pacote | Faz | Esconde | Fala com |
 |---|---|---|---|
 | `client.claudecode` | acha os arquivos, separa as linhas e traduz cada uma em `Fato`: `Uso`, `Retorno`, `Fala` | todo o formato do Claude Code: JSON, nomes de campos e ferramentas, textos de recusa | `model` |
-| `service.comando` | recebe o comando e o `cwd`; devolve tipos, alvos, suspeitas e `saida_escondida` | aspas, heredoc, separadores, prefixos, `cd`, tabela de comandos. Função pura, sem Spring | `model` |
+| `service.comando` | recebe o comando; devolve tipos, sites e `saida_escondida`. As suspeitas, que precisam do `cwd`, entram com os avisos | aspas, heredoc, separadores, prefixos, `cd`, tabela de comandos. Função pura, sem Spring | `model` |
 | `service.leitura` | a rodada: a cada 30 s, do arquivo mais antigo para o mais novo, lote por lote; publica a situação ("12 de 77") | ordem, lotes, o que fazer em cada falha | `client`, `service.comando`, `repository` |
 | `service.diario` | resumo, frases, avisos, detalhes, dia vizinho | regras das 5 linhas e do plural | `repository` |
 | `service.conversa` | busca e conversa em volta de uma mensagem | montagem da consulta FTS5, cortes | `repository` |

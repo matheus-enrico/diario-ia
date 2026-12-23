@@ -91,6 +91,31 @@ Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquem
 - Dia só com ações recusadas ou alterações que falharam diz "Nada deste dia entrou no resumo" e continua na navegação.
 - Coisa colada depois de um segredo sem aspas (`SENHA=abc;meu-script x`, `?token=abc&x=1`) pode ser parte dele: some o texto inteiro.
 
+### Como os comandos são classificados (#10)
+Dúvida: a tabela da seção 4.2 não diz tudo o que pode vir em volta de um comando. Escolhas, todas pelo lado do "outro comando":
+- Vale a letra da tabela: `npm ci`, `yarn install`, `yarn build`, `npm run test:unit`, `uv run pytest`, `xargs rm`, `bash -c "rm x"` e `docker exec app mvn test` são "outro comando". `make test` é "compilou", e `git clean -n` e `git rm --cached` são "apagou".
+- Além dos prefixos do SPEC, são ignorados `timeout`, `nohup`, `nice` e as palavras do terminal (`if`, `do`, `then`, `{`...). `command` não, por causa de `command -v make`.
+- O que está em `$(...)`, em crase ou é um programa escrito entre aspas não é classificado.
+- Site de nome incerto, como `https://$SERVIDOR/x`, não conta. O valor de opções como `-H`, `-d`, `-e` e `-x` também não.
+- O mesmo site duas vezes num comando é um acesso só. Se o texto do comando some inteiro por causa de um segredo, o nome do site também some, mas continua contado.
+
+Alternativa: ampliar a tabela, o que é mudar o SPEC. Fácil de desfazer: só para registros ainda não lidos.
+
+### O que conta como resumo de testes na saída (#10)
+Dúvida: que linhas provam que os testes passaram quando o comando escondeu o código de saída. Escolha: só a linha inteira, na forma exata da ferramenta; qualquer falha vence. No Maven, "passou" exige a linha do total (`Tests run: ...`): `BUILD SUCCESS` sozinho não basta. No Gradle vale `BUILD SUCCESSFUL in 3s`, porque ele não escreve outra coisa. A leitura fica em `model.SaidaDeTestes`, chamada ao traduzir o registro: assim a saída nunca sai de `client`. Se um comando roda testes duas vezes e só um dos resultados foi escondido, valem os resumos. Fácil de desfazer: só para registros ainda não lidos.
+
+### Escolhas menores da #10
+- Um teste só, de resultado incerto, diz "Rodou os testes 1 vez: resultado desconhecido"; em vários, "1 com resultado desconhecido".
+- "Fora da contagem" mostra uma vez a ação que faria várias coisas, com todos os tipos. O bloco que só tem esse link vem depois dos outros.
+- `pagina=0`, vazia ou mal escrita é 404, como a página fora do limite.
+- Leitura recusada também aparece em "Não executadas" dos detalhes de arquivos.
+
+Limites conhecidos:
+- `mvn verify -DskipTests` conta como "rodou testes", pela letra da tabela.
+- `case` dentro de `$(...)` e `((` abrindo dois grupos de comandos podem ser lidos errado: vira "outro comando" ou um tipo a mais.
+- `go test ./... | head` mostra só parte dos pacotes: se a falha ficou de fora, diz que passou.
+- Com `mvn test | tail -5`, o total costuma ficar de fora, e o resultado é "desconhecido".
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

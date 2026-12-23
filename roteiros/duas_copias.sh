@@ -21,5 +21,5 @@ saiu_com_frase mesmo-caminho "$um" 'Outra cópia do programa' SQLITE_ARQUIVO
 saiu_com_frase pasta-por-atalho "$dois" 'Outra cópia do programa' SQLITE_ARQUIVO
 saiu_com_frase banco-por-atalho "$tres" 'Outra cópia do programa' SQLITE_ARQUIVO
 
-grep -qF ' blog Acessou o site spring.io Rodou 1 outro comando ' <<< "$(pagina_da "$primeira")" || falha "A primeira cópia parou de funcionar: $(pagina_da "$primeira")"
+grep -qF ' blog Compilou 1 vez Acessou o site spring.io ' <<< "$(pagina_da "$primeira")" || falha "A primeira cópia parou de funcionar: $(pagina_da "$primeira")"
 integro "$lugar/dados/diario.db"

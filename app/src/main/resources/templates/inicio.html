@@ -36,9 +36,7 @@
                    th:text="${linha.frase()}"></a>
             </li>
             <li th:unless="${projeto.mais().isEmpty()}">E mais:
-                <th:block th:each="linha, vez : ${projeto.mais()}"><a
-                    th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}"
-                    th:text="${linha.frase()}"></a><th:block th:unless="${vez.last}">, </th:block></th:block>
+                <th:block th:each="linha, vez : ${projeto.mais()}"><a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}" th:text="${linha.frase()}"></a><th:block th:unless="${vez.last}">, </th:block></th:block>
             </li>
         </ul>
         <p class="fora" th:if="${projeto.foraDaContagem()}">

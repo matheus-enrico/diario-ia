@@ -67,7 +67,7 @@ tem ' outro comando npm run lint desconhecido '
 
 pede 200 '/?dia=2026-12-20'
 abre 'Rodou os testes 1 vez: passou'
-tem ' rodou testes cd app && mvn test | tail sucesso '
+tem ' rodou testes cd app &amp;&amp; mvn test | tail sucesso '
 pede 200 '/?dia=2026-12-20'
 abre 'Fora da contagem'
 tem ' Não executadas 10:20 outro comando git push --force não executada '
