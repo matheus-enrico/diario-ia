@@ -20,7 +20,7 @@
             <button type="submit">Ir</button>
         </form>
     </nav>
-    <p th:if="${dia.aviso() != null}" th:text="${dia.aviso()}"></p>
+    <p th:if="${dia.explicacao() != null}" th:text="${dia.explicacao()}"></p>
     <p th:if="${dia.ultimo() != null}">
         <a th:href="@{/(dia=${dia.ultimo().data()})}"
            th:text="'Ver o último dia com ações: ' + ${dia.ultimo().titulo()}"></a>

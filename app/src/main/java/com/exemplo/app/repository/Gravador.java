@@ -114,8 +114,9 @@ public class Gravador {
                 .update();
     }
 
+    /** Só a primeira cópia lida vale: em outra pasta, o mesmo caminho relativo pareceria ser outro arquivo. */
     private void gravaAcao(Acao acao, Lote.Linha linha) {
-        banco.sql("""
+        int novas = banco.sql("""
                 INSERT INTO acao (codigo, sessao, instante, detalhe)
                 VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante, :detalhe)
                 ON CONFLICT (codigo) DO NOTHING
@@ -125,10 +126,12 @@ public class Gravador {
                 .param("instante", linha.instante().toEpochMilli())
                 .param("detalhe", acao.detalhe().valor())
                 .update();
+        if (novas == 0) {
+            return;
+        }
         banco.sql("""
                 INSERT INTO efeito (acao, tipo, chave, alvo)
                 VALUES ((SELECT id FROM acao WHERE codigo = :codigo), :tipo, :chave, :alvo)
-                ON CONFLICT DO NOTHING
                 """)
                 .param("codigo", acao.codigo().valor())
                 .param("tipo", nome(acao.tipo()))

@@ -2,10 +2,14 @@ package com.exemplo.app.leitura;
 
 import static com.exemplo.app.Linhas.acoes;
 import static com.exemplo.app.Linhas.acoesDeSubagente;
+import static com.exemplo.app.Linhas.deuCerto;
 import static com.exemplo.app.Linhas.fala;
+import static com.exemplo.app.Linhas.uso;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.exemplo.app.PaginaLida;
 import com.exemplo.app.TesteDoDiario;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ContagemTests extends TesteDoDiario {
@@ -43,6 +47,23 @@ class ContagemTests extends TesteDoDiario {
         rodada.executa();
 
         assertThat(projetosNaPagina()).containsExactly("loja-api 2 ações");
+    }
+
+    /** O caminho relativo depende da pasta da linha: a cópia, sem ela ou com outra, pareceria mexer em outro arquivo. */
+    @Test
+    void acaoRepetidaComPastaDiferenteContaUmArquivoSo() throws Exception {
+        String hora = "2026-12-23T14:30:00.000Z";
+        escreve("a.jsonl", uso("s1", "/home/ana/loja-api", hora, "toolu_1", "Edit", "file_path", "a.txt"),
+                deuCerto("s1", hora, "toolu_1"));
+        escreve("b.jsonl", uso("s1", null, hora, "toolu_1", "Edit", "file_path", "a.txt"));
+        escreve("c.jsonl", uso("s1", "/home/ana/loja-api/web", "2026-12-23T14:30:00.000Z", "toolu_1", "Edit", "file_path", "a.txt"));
+
+        rodada.executa();
+
+        List<PaginaLida.Bloco> blocos = dia("2026-12-23").blocos();
+        assertThat(blocos).hasSize(1);
+        assertThat(blocos.getFirst().frases()).containsExactly("Alterou 1 arquivo");
+        assertThat(PaginaLida.de(pagina(blocos.getFirst().linhas().getFirst().endereco())).textos("acao")).hasSize(1);
     }
 
     @Test

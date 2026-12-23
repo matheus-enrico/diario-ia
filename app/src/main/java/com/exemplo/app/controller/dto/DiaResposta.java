@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
-/** A página de um dia. O que não há para mostrar vem nulo: caminho, aviso, dia vizinho e último dia. */
-public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, String aviso, LocalDate anterior,
+/** A página de um dia. O que não há para mostrar vem nulo: caminho, explicação, dia vizinho e último dia. */
+public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, String explicacao, LocalDate anterior,
         LocalDate seguinte, Ultimo ultimo) {
 
     public record Bloco(long projeto, String nome, String caminho, List<Linha> linhas) {
@@ -22,7 +22,7 @@ public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, S
     public static DiaResposta de(Dia dia, boolean lendo) {
         Dia.Vizinhos vizinhos = dia.vizinhos();
         return new DiaResposta(dia.data(), Textos.dia(dia.data()), dia.projetos().stream().map(DiaResposta::bloco).toList(),
-                aviso(dia.conteudo(), lendo), vizinhos.anterior(), vizinhos.seguinte(),
+                explicacao(dia.conteudo(), lendo), vizinhos.anterior(), vizinhos.seguinte(),
                 dia.conteudo() == Dia.Conteudo.DIA_VAZIO
                         ? new Ultimo(vizinhos.ultimo(), Textos.dia(vizinhos.ultimo())) : null);
     }
@@ -32,7 +32,7 @@ public record DiaResposta(LocalDate data, String titulo, List<Bloco> projetos, S
                 .map(linha -> new Linha(linha.linha().name().toLowerCase(Locale.ROOT), linha.texto())).toList());
     }
 
-    private static String aviso(Dia.Conteudo conteudo, boolean lendo) {
+    private static String explicacao(Dia.Conteudo conteudo, boolean lendo) {
         return switch (conteudo) {
             case RESUMO -> null;
             case SO_LEITURAS -> "Neste dia, a IA só leu arquivos.";
