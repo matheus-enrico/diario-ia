@@ -159,6 +159,20 @@ class MascaraTests {
     }
 
     @Test
+    void asteriscoQueNaoAbriuAntesDoNomeEOValor() {
+        assertThat(esconde("ls token:* x")).isEqualTo("ls token:[OCULTO] x");
+    }
+
+    /** Em "abc\nInventado77", o "n" é da quebra de linha, e não do segredo que se repete depois. */
+    @Test
+    void segredoDepoisDeQuebraDeLinhaEscritaComLetrasSomeOndeSeRepete() {
+        for (String quebra : new String[] {"\\n", "\\r"}) {
+            assertThat(esconde("password=\"abc" + quebra + "Inventado77\" && echo Inventado77"))
+                    .isEqualTo("password=\"[OCULTO]\" && echo [OCULTO]");
+        }
+    }
+
+    @Test
     void valorComprido() {
         assertThat(esconde("--password Inventado77 && mysql -pInventado77; echo Inventado77x"))
                 .isEqualTo("--password [OCULTO] && mysql -p[OCULTO]; echo [OCULTO]x");
