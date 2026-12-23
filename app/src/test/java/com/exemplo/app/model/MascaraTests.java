@@ -34,7 +34,7 @@ class MascaraTests {
             "curl -u ana:V https://x.exemplo", "curl -u 'ana:V' x", "/usr/bin/curl -sSu ana:V x", "curl -uana:V x",
             "curl --user ana:V x", "curl --user=ana:V x", "curl -H 'a: b; c' -u ana:V x",
             "Authorization: Bearer V", "authorization: Basic V", "curl -H \"Authorization: Bearer V\" x",
-            "{\"Authorization\": \"Bearer V\"}", "Authorization: V",
+            "{\"Authorization\": \"Bearer V\"}", "{\"Authorization\":\"Bearer V\",\"nome\":\"ana\"}", "Authorization: V",
             "https://pessoa:V@servidor", "postgresql://pessoa:V@servidor:5432/loja", "redis://:V@servidor", "https:/pessoa:V@servidor",
             "https://x.exemplo/?token=V&nome=ana", "Server=x;Password=V;User Id=ana", "(token=V)", "a senha: V.",
             "`token=V`, e segue"})
@@ -53,6 +53,19 @@ class MascaraTests {
 
         assertThat(esconde("echo " + chave + " | sh")).isEqualTo("echo " + O + " | sh");
         assertThat(esconde("\"" + chave + "\", e segue")).isEqualTo("\"" + O + "\", e segue");
+    }
+
+    @Test
+    void skENpmSemNumeroRespeitamOTamanhoDeVinteLetras() {
+        String sk19 = "sk" + "-" + "a".repeat(16);
+        String sk20 = "sk" + "-" + "a".repeat(17);
+        String npm19 = "np" + "m_" + "a".repeat(15);
+        String npm20 = "np" + "m_" + "a".repeat(16);
+
+        assertThat(esconde(sk19)).isEqualTo(sk19);
+        assertThat(esconde(sk20)).isEqualTo(O);
+        assertThat(esconde(npm19)).isEqualTo(npm19);
+        assertThat(esconde(npm20)).isEqualTo(O);
     }
 
     @Test
@@ -128,7 +141,14 @@ class MascaraTests {
             "SENHA=abc & ls # SENHA=[OCULTO] & ls",
             "SENHA=abc|sh -x # SENHA=[OCULTO]|sh -x",
             "echo \"senha=abc\"; ls # echo \"senha=[OCULTO]\"; ls",
-            "password=\"abc sem fim # password=\"[OCULTO]"})
+            "password=\"abc sem fim # password=\"[OCULTO]",
+            "password=\"abc\\\"def\\\"ghi\" && ls # password=\"[OCULTO]\" && ls",
+            "password=ab\"cd; rm -rf x # password=[OCULTO]; rm -rf x",
+            "password=ab&xy; ls # password=[OCULTO]; ls",
+            "password=ab;xy && ls # password=[OCULTO] && ls",
+            "password=ab&xy && ls # password=[OCULTO] && ls",
+            "password={abc123} # password=[OCULTO]}",
+            "password={abc # password=[OCULTO]"})
     void escondeOValorInteiroSemEngolirOComandoSeguinte(String cru, String esperado) {
         assertThat(esconde(cru)).isEqualTo(esperado);
     }

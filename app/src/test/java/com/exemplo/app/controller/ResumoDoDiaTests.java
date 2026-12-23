@@ -226,6 +226,61 @@ class ResumoDoDiaTests extends TesteDoDiario {
         }
     }
 
+    @Test
+    void projetosComMesmoNomeMostramOCaminhoAoLado() throws Exception {
+        linhas.add(uso("s1", "/home/ana/loja", "2026-12-23T12:00:00.000Z", "toolu_1", "Bash", "command", "ls"));
+        linhas.add(uso("s2", "/home/bruno/loja", "2026-12-23T11:00:00.000Z", "toolu_2", "Bash", "command", "ls"));
+        linhas.add(uso("s3", "/home/ana/blog", "2026-12-23T10:00:00.000Z", "toolu_3", "Bash", "command", "ls"));
+        le();
+
+        String html = pagina("/?dia=" + DIA);
+
+        assertThat(html).contains("/home/ana/loja", "/home/bruno/loja").doesNotContain("/home/ana/blog");
+    }
+
+    @Test
+    void resultadoQueChegaDepoisOuAntesDaAcaoDaNoMesmo() throws Exception {
+        escreve("s1.jsonl",
+                uso("s1", LOJA, HORA, "toolu_novo", "Write", "file_path", LOJA + "/novo.txt"),
+                uso("s1", LOJA, HORA, "toolu_bash", "Bash", "command", "ls"),
+                retorno("s1", HORA, "toolu_antes", "\"is_error\":false,\"content\":\"ok\"",
+                        "{\"type\":\"create\",\"filePath\":\"/x\"}"));
+        rodada.executa();
+
+        assertThat(dia(DIA).resumo()).containsExactly("loja-api: Rodou 1 outro comando");
+        String linkAntes = dia(DIA).blocos().getFirst().linhas().getFirst().endereco();
+        assertThat(PaginaLida.de(pagina(linkAntes)).textos("acao"))
+                .containsExactly("14:30 outro comando ls desconhecido");
+
+        acrescenta("s1.jsonl", String.join("\n",
+                retorno("s1", HORA, "toolu_novo", "\"is_error\":false,\"content\":\"ok\"",
+                        "{\"type\":\"create\",\"filePath\":\"/x\"}"),
+                retorno("s1", HORA, "toolu_bash", "\"is_error\":false,\"content\":\"ok\"", null),
+                uso("s1", LOJA, HORA, "toolu_antes", "Write", "file_path", LOJA + "/antes.txt")) + "\n");
+        rodada.executa();
+
+        assertThat(dia(DIA).resumo())
+                .containsExactly("loja-api: Criou 2 arquivos; Rodou 1 outro comando");
+        String linkDepois = dia(DIA).blocos().getFirst().linhas().getLast().endereco();
+        assertThat(PaginaLida.de(pagina(linkDepois)).textos("acao"))
+                .containsExactly("14:30 outro comando ls sucesso");
+    }
+
+    @Test
+    void variosResultadosNaMesmaLinhaComCreateNaoMarcamComoCriou() throws Exception {
+        escreve("s1.jsonl",
+                uso("s1", LOJA, HORA, "toolu_1", "Write", "file_path", LOJA + "/a.txt"),
+                uso("s1", LOJA, HORA, "toolu_2", "Bash", "command", "ls"),
+                "{\"type\":\"user\",\"uuid\":\"u\",\"sessionId\":\"s1\",\"timestamp\":\"" + HORA
+                        + "\",\"isSidechain\":false,\"toolUseResult\":{\"type\":\"create\"},"
+                        + "\"message\":{\"role\":\"user\",\"content\":["
+                        + "{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},"
+                        + "{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_2\",\"content\":\"ok\"}]}}");
+        rodada.executa();
+
+        assertThat(dia(DIA).resumo()).containsExactly("loja-api: Alterou 1 arquivo; Rodou 1 outro comando");
+    }
+
     private List<String> resumo() throws Exception {
         le();
         return dia(DIA).resumo();

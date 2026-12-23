@@ -99,6 +99,17 @@ class SegredosTests extends TesteDoDiario {
     }
 
     @Test
+    void pastaDeProjetoComSegredoNoUltimoNomeApareceComOculto() throws Exception {
+        String segredo = "Inventado" + "88abc";
+        escreve("ultimo.jsonl", uso("s1", "/home/ana/token=" + segredo, HORA, "toolu_1", "Bash", "command", "ls"));
+
+        rodada.executa();
+
+        String html = String.join("\n", paginas());
+        assertThat(html).contains("token=[OCULTO]").doesNotContain(segredo);
+    }
+
+    @Test
     void segredoNoNomeDoRegistroNaoApareceNoLog(CapturedOutput saida) throws Exception {
         String segredo = "Inventado" + "77xyz";
         Path fechado = escreve("senha=" + segredo + ".jsonl", acoes("s1", LOJA, HORA, "toolu_1"));
