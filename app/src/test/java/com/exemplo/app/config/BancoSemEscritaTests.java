@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.exemplo.app.AppApplication;
+import com.sun.management.UnixOperatingSystemMXBean;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -58,6 +60,37 @@ class BancoSemEscritaTests {
 
         assertThatThrownBy(() -> liga(entrada, banco).close()).isInstanceOf(Exception.class);
         assertThat(saida).contains("Não consegui abrir o banco " + banco);
+    }
+
+    /** Num banco válido mas só de leitura, o pool abre a conexão antes de a escrita falhar: precisa fechar tudo. */
+    @Test
+    void inicioQueFalhaEmBancoSemEscritaFechaOPoolDeConexoes() throws IOException {
+        Path entrada = Files.createDirectory(lugar.resolve("registros"));
+        Path banco = Files.createDirectory(lugar.resolve("dados")).resolve("diario.db");
+        liga(entrada, banco).close();
+        Files.setPosixFilePermissions(banco, PosixFilePermissions.fromString("r--------"));
+        try {
+            assumeFalse(Files.isWritable(banco), "o root escreve em tudo");
+            UnixOperatingSystemMXBean sistema = (UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+            assertThatThrownBy(() -> liga(entrada, banco).close()).isInstanceOf(Exception.class);
+
+            long descritoresAntes = sistema.getOpenFileDescriptorCount();
+            long threadsAntes = threadsDeGravacao();
+            for (int i = 0; i < 10; i++) {
+                assertThatThrownBy(() -> liga(entrada, banco).close()).isInstanceOf(Exception.class);
+            }
+
+            assertThat(sistema.getOpenFileDescriptorCount()).isLessThan(descritoresAntes + 10);
+            assertThat(threadsDeGravacao()).isLessThan(threadsAntes + 10);
+        } finally {
+            Files.setPosixFilePermissions(banco, PosixFilePermissions.fromString("rw-------"));
+        }
+    }
+
+    private static long threadsDeGravacao() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().startsWith("gravacao"))
+                .count();
     }
 
     private static ConfigurableApplicationContext liga(Path entrada, Path banco) {
