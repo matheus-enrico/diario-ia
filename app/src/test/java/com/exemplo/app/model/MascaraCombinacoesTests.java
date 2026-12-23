@@ -4,18 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * Os consertos de tempo anteriores supunham que o texto hostil repete um só pedaço, e que por isso bastava lembrar a última
  * busca para a frente. Aqui os pedaços se alternam: se a suposição voltar, alguma combinação leva o quadrado do tempo.
  */
+@Order(Integer.MAX_VALUE - 1)
 class MascaraCombinacoesTests {
 
     private static final long SEMENTE = 7;
@@ -39,7 +45,8 @@ class MascaraCombinacoesTests {
     /** Daqui em diante o ruído não pesa, e uma medida basta: um texto grande ao quadrado leva muitos segundos. */
     private static final long SEM_RUIDO = 1_000_000_000;
     private static final int TENTATIVAS = 4;
-    private static final int MUITAS = 30;
+    /** Uma combinação inteira leva milésimos de segundo de processador: a que chega aqui não vai acabar. */
+    private static final Duration PRESA = Duration.ofSeconds(10);
     private static final int BASTAM = 10;
     private static final ThreadMXBean PROCESSADOR = ManagementFactory.getThreadMXBean();
 
@@ -79,8 +86,10 @@ class MascaraCombinacoesTests {
         }
     }
 
+    /** Cada combinação tem o seu limite, {@link #PRESA}: o do teste só precisa caber todas. */
     @Test
-    void combinacaoRepetidaNaoLevaOQuadradoDoTempo() {
+    @Timeout(value = 3, unit = TimeUnit.MINUTES)
+    void combinacaoRepetidaNaoLevaOQuadradoDoTempo() throws InterruptedException {
         Random sorte = new Random(SEMENTE);
         List<Combinacao> combinacoes = new ArrayList<>();
         // Todos os pares, em todos os lugares, e então combinações maiores, ao acaso. Repetidos, "ab" e "ba" são o mesmo texto.
@@ -94,14 +103,11 @@ class MascaraCombinacoesTests {
                 Combinacao.de(um(sorte, EM_VOLTA), pedacos(sorte, 3 + sorte.nextInt(3))).forEach(combinacoes::add));
         Combinacao.de(SO_UM_DEGRAU.emVolta(), SO_UM_DEGRAU.meio()).forEach(combinacoes::add);
 
-        // Com muitas, já se sabe que falhou: medir todas levaria muitos minutos.
-        List<Combinacao> suspeitas = combinacoes.parallelStream().unordered()
-                .filter(combinacao -> cresce(combinacao, PENEIRA, VEZES_NA_PENEIRA, POUCO_NA_PENEIRA))
-                .filter(combinacao -> cresce(combinacao, PEQUENO, VEZES, POUCO)).limit(MUITAS).toList();
+        Optional<Combinacao> lenta = PrimeiroLento.procura(combinacoes, PRESA, combinacao ->
+                cresce(combinacao, PENEIRA, VEZES_NA_PENEIRA, POUCO_NA_PENEIRA) && cresce(combinacao, PEQUENO, VEZES, POUCO),
+                MascaraCombinacoesTests::cresceDemais);
 
-        // Medida de novo sozinha: em paralelo, uma linha atrapalha a outra.
-        assertThat(suspeitas.stream().filter(MascaraCombinacoesTests::cresceDemais).findFirst()).as("semente %d", SEMENTE).isEmpty();
-        assertThat(suspeitas).as("com a lista cheia, ficou combinação sem medir").hasSizeLessThan(MUITAS);
+        assertThat(lenta).as("combinação que leva o quadrado do tempo, semente %d", SEMENTE).isEmpty();
     }
 
     @Test
