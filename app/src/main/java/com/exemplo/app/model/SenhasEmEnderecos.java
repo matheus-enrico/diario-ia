@@ -3,15 +3,14 @@ package com.exemplo.app.model;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Acha a senha em endereços como o de um banco: vem depois do nome da pessoa e antes do servidor. */
+/**
+ * Acha a senha em endereços como o de um banco: vem depois do nome da pessoa e vai até a última arroba. O que parece porta
+ * também pode ser o começo da senha, e por isso não é exceção.
+ */
 final class SenhasEmEnderecos {
 
     /** Com uma barra só também: é como o endereço fica quando chega no lugar de um caminho de arquivo. */
-    private static final Pattern PESSOA = Pattern.compile(":/{1,2}+([^\\s/:@?#\"'`<>]*+):");
-    private static final Pattern SITE = Pattern.compile("(?<=(?:https?|wss?))");
-    private static final Pattern PORTA = Pattern.compile("(?:80|443|[1-9]\\d{3,4}+)(?=[/?#])");
-    private static final Pattern NOME_DE_SERVIDOR = Pattern.compile("localhost|.*\\..*");
-    private static final Pattern OUTRO_SERVIDOR = Pattern.compile("[\\w-]++(?:\\.[\\w-]*[A-Za-z]|:\\d)");
+    private static final Pattern PESSOA = Pattern.compile(":/{1,2}+[^\\s/:?#\"'`<>]*+:");
 
     private final Letras letras;
     private final AspasAbertas abertas;
@@ -31,7 +30,7 @@ final class SenhasEmEnderecos {
             if (i >= fimDoEndereco) {
                 percorre(i);
             }
-            if (ultimaArroba > i && !porta(pessoa)) {
+            if (ultimaArroba > i) {
                 marcas.marca(new Faixa(i, ultimaArroba));
                 i = ultimaArroba;
             }
@@ -57,17 +56,5 @@ final class SenhasEmEnderecos {
             return aspa != null && abertas.encerra(aspa);
         }
         return Character.isWhitespace(letra) || abertas.nenhuma() && (letra == '<' || letra == '>');
-    }
-
-    /**
-     * Em "servidor:8080/a@b" o que vem depois dos dois-pontos é a porta, e não uma senha. Só vale para um número que costuma
-     * ser porta, e se o que vem antes parece mais um servidor do que o que vem depois da arroba.
-     */
-    private boolean porta(Matcher pessoa) {
-        if (!letras.comeca(PORTA, pessoa.end())) {
-            return false;
-        }
-        return NOME_DE_SERVIDOR.matcher(pessoa.group(1)).matches()
-                || letras.comeca(SITE, pessoa.start()) && !letras.comeca(OUTRO_SERVIDOR, ultimaArroba + 1);
     }
 }

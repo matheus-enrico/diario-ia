@@ -25,4 +25,9 @@ record Aspa(int inicio, int posicao, char tipo, int nivel) {
     boolean fechaCom(Aspa outra) {
         return tipo == outra.tipo && (nivel == outra.nivel || simples());
     }
+
+    /** Se o texto que estas abriram não passa das outras: são as que o fecham, ou as de um texto mais de fora. */
+    boolean acabaEm(Aspa outra) {
+        return tipo == outra.tipo && outra.nivel <= nivel;
+    }
 }

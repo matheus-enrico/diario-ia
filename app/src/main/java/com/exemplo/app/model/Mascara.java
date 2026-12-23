@@ -12,11 +12,12 @@ final class Mascara {
 
     private static final int CHAVE_CURTA = 20;
 
-    private static final Pattern CHAVE_CONHECIDA = Pattern.compile("gh[oprsu]_[A-Za-z0-9_]++|github_pat_\\w++"
-            + "|glpat-[\\w-]++|xox[bp]-[\\w-]++|AKIA[0-9A-Z]{4,}+|AIza[\\w-]{4,}+");
+    // Em cada padrão, a primeira letra vem antes, sozinha, porque recusa quase todo o texto de uma vez.
+    private static final Pattern CHAVE_CONHECIDA = Pattern.compile("(?=[gxA])(?:gh[oprsu]_[A-Za-z0-9_]++|github_pat_\\w++"
+            + "|glpat-[\\w-]++|xox[bp]-[\\w-]++|AKIA[0-9A-Z]{4,}+|AIza[\\w-]{4,}+)");
     private static final Pattern TALVEZ_CHAVE = Pattern.compile(
-            "(?<![A-Za-z0-9])(?:(?<sk>sk-[\\w-]{6,}+)|(?<npm>npm_[A-Za-z0-9]{6,}+)\\w*+)");
-    private static final Pattern COMECO_DO_JWT = Pattern.compile("(?<![A-Za-z0-9])eyJ");
+            "(?=[sn])(?<![A-Za-z0-9])(?:(?<sk>sk-[\\w-]{6,}+)|(?<npm>npm_[A-Za-z0-9]{6,}+)\\w*+)");
+    private static final Pattern COMECO_DO_JWT = Pattern.compile("(?=e)(?<![A-Za-z0-9])eyJ");
     private static final Pattern BLOCO_DO_JWT = Pattern.compile("[\\w-]++");
     private static final Pattern RESTO_DO_JWT = Pattern.compile("\\.[\\w-]++\\.[\\w-]*+");
     private static final Pattern COMECO_DO_BLOCO = Pattern.compile("-----BEGIN ([A-Z0-9 ]{0,60}+)-----");
@@ -34,11 +35,11 @@ final class Mascara {
 
     static String esconde(String texto, boolean caminho) {
         Mascara mascara = new Mascara(texto);
-        Palavras palavras = new Palavras(mascara.letras, caminho, true);
+        Palavras palavras = new Palavras(mascara.letras, caminho);
         mascara.marcaBlocos();
         new Nomes(mascara.letras, palavras).marca(mascara.marcas);
         new SenhasEmEnderecos(mascara.letras).marca(mascara.marcas);
-        new SenhasDoCurl(mascara.letras, new Palavras(mascara.letras, caminho, false)).marca(mascara.marcas);
+        new SenhasDoCurl(mascara.letras, palavras).marca(mascara.marcas);
         mascara.marcaChaves();
         mascara.marcaJwt();
         mascara.marcas.marcaRepeticoes();

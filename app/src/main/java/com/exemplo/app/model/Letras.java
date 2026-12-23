@@ -75,6 +75,27 @@ final class Letras {
         return Aspa.aspas(letra) ? aspa(inicio + barras, barras) : null;
     }
 
+    /** As próximas aspas, ou nulo. As barras são lidas em grupo, para não perder a conta. */
+    Aspa proximaAspa(int inicio) {
+        int i = inicio;
+        while (i < tamanho()) {
+            char letra = letra(i);
+            if (Aspa.aspas(letra)) {
+                return aspa(i);
+            }
+            if (letra == '\\') {
+                Aspa comBarra = aspa(i);
+                if (comBarra != null) {
+                    return comBarra;
+                }
+                i += barras(i);
+            } else {
+                i++;
+            }
+        }
+        return null;
+    }
+
     /** As aspas que terminam logo antes da posição, ou nulo. */
     Aspa aspaAntes(int posicao) {
         if (!Aspa.aspas(letra(posicao - 1))) {

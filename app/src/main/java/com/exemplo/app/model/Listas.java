@@ -1,5 +1,7 @@
 package com.exemplo.app.model;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /** Descobre onde fecha a lista que é o valor de um nome: {@code "tokens": ["x", null, "y"]} ou {@code TOKENS=("x" "y")}. */
@@ -7,14 +9,14 @@ final class Listas {
 
     /** Começa como lista mesmo que não feche: com aspas, outra lista, quebra de linha ou vírgula. */
     private static final Pattern LISTA = Pattern.compile(
-            "\\[(?:\\s*+(?:\\\\*+[\"'`]|[\\[{])|\\s*+\\n|[\\w.+-]{0,60}+\\s*+,\\s*+[\"'\\\\\\n])");
-    /** Entre chaves, só com aspas: em "{x}", as chaves fazem parte da senha. */
-    private static final Pattern COMECO = Pattern.compile("[\\[(]|\\{\\s*+\\\\*+[\"'`]");
+            "[\\[(](?:\\s*+(?:\\\\*+[\"'`]|[\\[{(])|\\s*+\\n|[\\w.+-]{0,60}+\\s*+,\\s*+[\"'\\\\\\n])");
     private static final int MAIS_LISTAS_SEM_FIM = 20;
     private static final int COMPRIDA = 1_000;
 
     private final Letras letras;
     private final Palavras palavras;
+    /** Os textos entre aspas da última lista lida. */
+    private final List<Faixa> textos = new ArrayList<>();
     private int semFim;
 
     Listas(Letras letras, Palavras palavras) {
@@ -23,15 +25,23 @@ final class Listas {
     }
 
     /**
-     * A posição depois do colchete que fecha a lista, ou -1 se ali não começa uma. Sem ele, vale o primeiro da linha, e sem
-     * nenhum, o fim do texto.
+     * A posição depois do que fecha a lista, ou -1 se ali não começa uma. Se não fechar, vale o primeiro da linha, e sem
+     * nenhum, o fim do texto. Cada texto entre aspas dela é um segredo que pode se repetir.
      */
-    int fim(int inicio, AspasAbertas fora) {
-        if (!letras.comeca(COMECO, inicio)) {
+    int fim(int inicio, AspasAbertas fora, Marcas marcas) {
+        int fim = fim(inicio, fora);
+        textos.stream().filter(texto -> texto.fim() <= fim).forEach(marcas::guardaSeComprido);
+        textos.clear();
+        return fim;
+    }
+
+    private int fim(int inicio, AspasAbertas fora) {
+        char abre = letras.letra(inicio);
+        int tipo = "[({".indexOf(abre);
+        if (tipo < 0) {
             return -1;
         }
-        char abre = letras.letra(inicio);
-        char fecha = "])}".charAt("[({".indexOf(abre));
+        char fecha = "])}".charAt(tipo);
         // Cada lista sem fim é lida até o fim do texto: muitas assim só aparecem em texto feito para travar.
         if (semFim == MAIS_LISTAS_SEM_FIM) {
             return letras.tamanho();
@@ -44,7 +54,7 @@ final class Listas {
         if (!letras.comeca(LISTA, inicio)) {
             return -1;
         }
-        int naLinha = letras.texto().indexOf(']', inicio, Math.min(parada, letras.fimDaLinha(inicio)));
+        int naLinha = letras.texto().indexOf(fecha, inicio, Math.min(parada, letras.fimDaLinha(inicio)));
         return naLinha < 0 ? parada : naLinha + 1;
     }
 
@@ -87,6 +97,10 @@ final class Listas {
             return i;
         }
         Aspa fecha = fora.apostrofo(aspa) ? null : palavras.fechamento(aspa, fora);
-        return fecha == null ? aspa.fim() : fecha.fim();
+        if (fecha == null) {
+            return aspa.fim();
+        }
+        textos.add(new Faixa(aspa.fim(), fecha.inicio()));
+        return fecha.fim();
     }
 }

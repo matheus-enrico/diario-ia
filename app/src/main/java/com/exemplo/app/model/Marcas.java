@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
  */
 final class Marcas {
 
-    private static final String OCULTO = "[OCULTO]";
-    private static final Pattern ITEM = Pattern.compile("[^\\s,\"'`\\[\\]]++");
+    static final String OCULTO = "[OCULTO]";
+    private static final Pattern ITEM = Pattern.compile("[^\\s,\"'`\\[\\](){}]++");
     private static final int COMPRIDO = 8;
     private static final int MAIS_VALORES = 50;
 
@@ -30,14 +30,14 @@ final class Marcas {
             return;
         }
         secretas.set(valor.inicio(), valor.fim());
-        if (texto.charAt(valor.inicio()) == '[') {
+        if ("[({".indexOf(texto.charAt(valor.inicio())) >= 0) {
             guardaItens(valor);
         } else {
             guardaSeComprido(valor);
         }
     }
 
-    /** Numa lista, o segredo que pode se repetir é cada item, e não ela inteira. */
+    /** Numa lista, o segredo que pode se repetir é cada item, e não ela inteira. Os que têm espaço, quem a lê já guardou. */
     private void guardaItens(Faixa lista) {
         Matcher item = ITEM.matcher(texto).region(lista.inicio(), lista.fim());
         while (compridos.size() < MAIS_VALORES && item.find()) {
@@ -46,7 +46,7 @@ final class Marcas {
     }
 
     /** Um valor comprido, com letra e número, dificilmente é outra coisa: é segredo onde quer que se repita. */
-    private void guardaSeComprido(Faixa valor) {
+    void guardaSeComprido(Faixa valor) {
         int inicio = valor.inicio();
         int fim = valor.fim();
         while (inicio < fim && !Character.isLetterOrDigit(texto.charAt(inicio))) {

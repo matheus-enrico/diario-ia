@@ -20,15 +20,25 @@ class MascaraSorteioTests {
     private static final List<String> NOMES = List.of("senha", "password", "passwd", "pwd", "secret", "token", "api_key", "apikey",
             "access_key", "private_key", "client_secret", "credential", "PASSWORD", "Senha", "apiKey");
     private static final List<String> DEPOIS_DO_NOME = List.of("", "s", "_prod", "-novo", ".github", ".prod.eu", "2", ".x-y");
-    /** N é o nome, V, o valor com as aspas dele, L, uma lista, T, um texto que está todo entre as aspas da forma, e U, de endereço. */
+    /**
+     * N é o nome, V, o valor com as aspas dele, T e I, um texto que está todo entre as aspas duplas ou simples da forma, U, a
+     * senha de um endereço, L, uma lista, M, uma lista com o segredo que se repete em Q, e Y, o resto de uma linha.
+     */
     private static final List<String> COM_NOME = List.of(
             "N=V", "N:V", "N: V", "N = V", "N : V", "N := V", "'N': V", "\"N\": V", "\"N\":V",
-            "\"N\" => V", "\"N\":\n  V", "\"N do banco\": V",
+            "\"N\" => V", "\"N\":\n  \"T\"", "\"N do banco\": V",
             "--N=V", "--N V", "-N V", "\"--N\" V", "'--N' V", "\"--N\"=V", "--N \\\n  V", "\"--N=T\"", "docker run -e \"N=T\"",
-            "[\"x\", \"--N\", \"T\"]", "a:\n  - --N\n  - V",
+            "[\"x\", \"--N\", \"T\"]", "a:\n  - --N\n  - \"T\"",
             "cfg[\"N\"] = V", "cfg['N']=V", "cfg[N]=V", "env[N]: V", "cfg[N][0]=V", "N[prod]=V", "([N]=V [b]=c)", "N[]=V",
             "a%5BN%5D=V", "{\"env\": [\"N=T\", \"X=1\"]}", "N ?= V",
-            "N: L", "\"N\": L", "'N': L", "N=L", "cfg[N] = L", "{\"a\": 1, \"N\": L, \"b\": [2]}", "N:\n  - V\n  - V\nb: c");
+            "N: L", "\"N\": L", "'N': L", "N=L", "cfg[N] = L", "{\"a\": 1, \"N\": L, \"b\": [2]}", "N:\n  - V\n  - V\nb: c",
+            "N=M; echo Q", "N: M\nb: Q", "{\"N\": M, \"b\": \"Q\"}", "echo Q; N = M",
+            "kubectl create secret generic s --from-literal=\"N=T\"", "docker build --build-arg='N=I' x", "curl --header=\"N: T\" x",
+            "curl -H 'N: I' x", "curl -d \"a=1&N=T\" x", "curl 'https://x.exemplo/?a=b c&N=I'", "\"Server=x;N=T\"",
+            "'Server=x y;N=I'", "-var=\"N=T\"", "\"N: T\"", "echo 'N=I' b", "echo \"  N=T\"",
+            "N: |\n    Y\nb: c", "N: | # nota\n    Y\n    Y\nb: c", "N: >-\n    Y\n\n    Y\nb: c", "N: !!str |2\n    Y\nb: c",
+            "N:\n    Y\nb: c", "\"N\":\n    Y\nb: c", "N:\n    - Y\n    - Y\nb: c", "a:\n  N: |\n    Y\n      Y\n  b: c",
+            "a:\n  - N: |\n      Y\n  - b", "a:\n  - --N\n  - Y\n  - b", "a:\n  - N=Y\n  - b");
     private static final List<String> SEM_NOME = List.of(
             "Authorization: Bearer V", "authorization: Basic V", "-H \"Authorization: Bearer T\"",
             "{\"Authorization\": \"Bearer T\"}", "curl -u ana:V", "curl -sSu ana:V", "curl --user ana:V", "curl -uana:V",
@@ -37,6 +47,9 @@ class MascaraSorteioTests {
             "curl \"-uana:T\"", "curl \"--user=ana:T\"", "curl -u \"ana\":V", "curl -u \\\n ana:V", "[\"curl\", \"-u\", \"ana:T\"]",
             "curl -d 'usa docker' -u ana:V", "curl -d '; docker ' -u ana:V", "curl -d \"x\\\\\" -d \"; docker \" -u ana:V",
             "curl -d 'x\\' -d '; docker ' -u ana:V", "curl -d \"d'água\" -d '; docker ' -u ana:V",
+            "curl -d \"usa curl\" -d \"; docker \" -u ana:V", "curl -d docker -u ana:V", "curl -o docker -d 'a podman b' -u ana:V",
+            "C:/x\\curl.exe -u ana:V", "curl x; sudo docker run -u 1000:1000 b", "[\n  \"Authorization\",\n  \"Bearer T\"\n]",
+            "psql postgresql://ana.silva:U@db.exemplo:5432/loja", "curl https://ana@x.exemplo:U@10.0.0.5/api",
             "https://ana:U@servidor.exemplo:8443/x", "'postgresql://ana:U@servidor/loja'", "\"redis://:U@servidor:6379\"",
             "curl https://ana:U@servidor.exemplo/x?y=z#w", "curl https://x.exemplo && docker run -u 1000:1000 b && curl --user=ana:V");
     private static final List<String> DEPOIS_DO_VALOR = List.of("", " ", "\n", " && mvn test", "&&mvn test", "; rm -rf build",
@@ -59,12 +72,17 @@ class MascaraSorteioTests {
         Random acaso = new Random(semente);
         String forma = um(acaso, acaso.nextInt(4) > 0 ? COM_NOME : SEM_NOME)
                 .replace("N", um(acaso, ANTES_DO_NOME) + um(acaso, NOMES) + um(acaso, DEPOIS_DO_NOME));
+        String repetido = letras(acaso) + "x1" + letras(acaso) + "77xyz";
         String antes = um(acaso, ANTES);
         Texto texto = new Texto(antes, antes);
         for (char letra : forma.toCharArray()) {
             texto = texto.mais(switch (letra) {
                 case 'V' -> valor(acaso);
                 case 'T' -> new Texto(entreAspas(acaso, "\""), "[OCULTO]");
+                case 'I' -> new Texto(entreAspas(acaso, "'"), "[OCULTO]");
+                case 'Y' -> new Texto(linha(acaso), "[OCULTO]");
+                case 'M' -> new Texto(listaCom(acaso, repetido), "[OCULTO]");
+                case 'Q' -> new Texto(repetido, "[OCULTO]");
                 case 'U' -> new Texto(deEndereco(acaso), "[OCULTO]");
                 case 'L' -> new Texto(lista(acaso), "[OCULTO]");
                 default -> new Texto(String.valueOf(letra), String.valueOf(letra));
@@ -99,15 +117,16 @@ class MascaraSorteioTests {
     }
 
     /**
-     * Um valor que o terminal ou uma frase leriam inteiro. Separador só no meio de letras e sem parecer outro campo; nas
-     * pontas, letra ou número, porque a pontuação do fim é da frase.
+     * Um valor que o terminal ou uma frase leriam inteiro. Separador só no meio de letras; nas pontas, letra ou número, porque
+     * a pontuação do fim é da frase.
      */
     private static String semAspas(Random acaso) {
         String comeco = um(acaso, List.of("", "", "", "{", "[", "{!@#", "$", "!", "/", "%", "+"));
         StringBuilder valor = new StringBuilder(comeco).append(letras(acaso));
         for (int i = acaso.nextInt(4); i > 0; i--) {
             valor.append(um(acaso, List.of(
-                            ";", "&", "|", ",", "!", "@", "#", "$", "%", "^", "*", "+", "-", "_", "/", "?", ".", "~", "(", "}",
+                            ";", "&", "|", ",", "!", "@", "#", "$", "%", "^", "*", "+", "-", "_", "/", "?", ".", "~", "(", "}", "&x=",
+                            ";y=",
                             "\\$", "\\ ",
                             "\"b c\"", "\"b \\\" c\"", "'b c'", "\"b\"'c d'", "\"\\\\\"")))
                     .append(letras(acaso));
@@ -120,14 +139,15 @@ class MascaraSorteioTests {
         StringBuilder valor = new StringBuilder(letras(acaso));
         for (int i = acaso.nextInt(6); i > 0; i--) {
             valor.append(um(acaso, List.of(
-                            " ", ";", " && ", "; ", "|", ",", "]", "[", "{", "}", "=", ": ", "\n", "\\" + aspas, "#", "/", "\\\\")))
+                            " ", ";", " && ", "; ", "|", ",", "]", "[", "{", "}", "=", ": ", "\n", "\\" + aspas, "#", "/", "\\\\", "&x=",
+                            ";y=", " curl ", "; docker ")))
                     .append(letras(acaso));
         }
         return valor.append(um(acaso, List.of("", "", "", "\\\\", "!", "="))).toString();
     }
 
     private static String deEndereco(Random acaso) {
-        StringBuilder senha = new StringBuilder(um(acaso, List.of("", "", "/", "?", "#", "123/", "@", ":", "%2F")));
+        StringBuilder senha = new StringBuilder(um(acaso, List.of("", "", "/", "?", "#", "8080/", "443/@", "80?", "@", ":", "%2F")));
         for (int i = 1 + acaso.nextInt(4); i > 0; i--) {
             senha.append(letras(acaso)).append(um(acaso, List.of("", "/", "?", "@", ":", "!", ";", "&", "=", ",", "$", "'k", "%40")));
         }
@@ -146,6 +166,20 @@ class MascaraSorteioTests {
                     .append(i > 1 ? um(acaso, List.of(",", ", ", ",\n  ")) : "");
         }
         return lista.append(um(acaso, List.of("]", "\n]", " ]"))).toString();
+    }
+
+    private static String listaCom(Random acaso, String item) {
+        return um(acaso, List.of("(\"#\" \"@\")", "('@' #)", "(# @)", "(\"\" '@')", "{\"#\", \"@\"}", "{@, #}", "[\"#\", \"@\"]", "['@']",
+                "[\n  \"#\",\n  \"@\"\n]")).replace("@", item).replace("#", letras(acaso));
+    }
+
+    /** Em YAML, a linha toda é do valor, com o que houver nela. */
+    private static String linha(Random acaso) {
+        StringBuilder linha = new StringBuilder(letras(acaso));
+        for (int i = acaso.nextInt(4); i > 0; i--) {
+            linha.append(um(acaso, List.of(" ", ": ", " # ", "=", ", ", "; ", " && ", "[", "{", "&x=", "'", "@"))).append(letras(acaso));
+        }
+        return linha.toString();
     }
 
     private static String letras(Random acaso) {

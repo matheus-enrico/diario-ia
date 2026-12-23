@@ -97,7 +97,14 @@ class SegredosTests extends TesteDoDiario {
             "curl \"-u\" \"ana:V\" https://api.exemplo", "curl -d \"x\\\\\" -d \";docker \" -u ana:V https://api.exemplo",
             "curl -d 'x\\' -d ';docker ' -u ana:V https://api.exemplo", "mysql \"--password\" \"V\" loja",
             "echo '{\"tokens\": [null, \"V\"]}'", "echo '{\"tokens\": [123, \"V\"]}'", "password=\"abc\"\\$V ls",
-            "echo jwt-ey" + "JhbGci.ey" + "JzdWIi.V", "echo np" + "m_V_backup"})
+            "echo jwt-ey" + "JhbGci.ey" + "JzdWIi.V", "echo np" + "m_V_backup",
+            "psql postgresql://ana.silva:1234/V@db.exemplo:5432/loja", "curl https://ana.silva:8080/V@api.exemplo/v1",
+            "curl https://ana:1234/V@servidor/api", "curl https://ana:8080/V@10.0.0.5/api",
+            "docker run --env=\"DB_PASSWORD=abc V\" app", "kubectl create secret generic s --from-literal=\"password=abc V\"",
+            "curl --header=\"X-Api-Key: abc V\" https://api.exemplo", "curl -H \"Authorization: Bearer abc&x=V\" https://api.exemplo",
+            "docker run -e \"DB_PASSWORD=abc&x=V\" app", "mysql \"--password=abc&x=V\" loja", "TOKENS=(\"V\" \"Outro88xyz\"); echo V",
+            "tokens = {\"V\", \"Outro88xyz\"}; echo V", "cat <<'EOF'\npassword:\n  \"V\"\nEOF", "cat <<'EOF'\npassword:\n  V\nEOF",
+            "cat <<'EOF'\npassword: | # segredo\n  V\nEOF", "- --password\n- V", "[\n  \"Authorization\",\n  \"Bearer V\"\n]"})
     void segredoEmComandoNaoChegaAoBancoNemAPagina(String comando) throws Exception {
         String segredo = "Inventado" + "91abc";
         escreve("s1.jsonl", uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", comando.replace("V", segredo)));
@@ -109,6 +116,18 @@ class SegredosTests extends TesteDoDiario {
             assertThat(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1).contains(segredo)).isFalse();
         }
         assertThat(paginas()).noneMatch(pagina -> pagina.contains(segredo));
+    }
+
+    /** Há chaves que só se reconhecem pelas maiúsculas, e o servidor é guardado em minúsculas. */
+    @Test
+    void chaveNoNomeDoServidorNaoChegaAoBanco() throws Exception {
+        String segredo = "AK" + "IAINVENTADO77XYZ";
+        escreve("s1.jsonl", uso("s1", LOJA, HORA, "toolu_1", "WebFetch", "url", "https://" + segredo + ".Exemplo.com/x"));
+
+        rodada.executa();
+
+        assertThat(banco.sql("SELECT detalhe FROM acao").query(String.class).single()).isEqualTo("[OCULTO].exemplo.com");
+        assertThat(paginas()).noneMatch(pagina -> pagina.toLowerCase().contains(segredo.toLowerCase()));
     }
 
     @Test

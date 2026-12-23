@@ -6,19 +6,18 @@ import java.util.regex.Pattern;
 final class Argumentos {
 
     private static final Pattern VIRGULA = Pattern.compile("\\s*+,\\s*+");
-    private static final Pattern NA_LISTA = Pattern.compile("(?<=[\\[,]\\s{0,20}\\\\{0,7}[\"'`]?)-");
-    /** Em YAML, cada palavra vem numa linha que começa com um traço. */
-    private static final Pattern NO_YAML = Pattern.compile("(?<=\\n[ \\t]{0,40}-[ \\t]{1,8}[\"']?)-");
     private static final Pattern LINHA_DO_YAML = Pattern.compile("[ \\t]*+\\r?+\\n[ \\t]*+-[ \\t]++");
     private static final Pattern OPCAO = Pattern.compile("\\\\*+[\"'`]-(?:-[A-Za-z][\\w-]*+(?:=|\\\\*+[\"'`])|[A-Za-z]\\\\*+[\"'`])"
             + "|-(?:-[A-Za-z][\\w-]*+|[A-Za-z]{1,3}+)(?=[=,\\s\"'`\\\\]|$)");
 
     private final Letras letras;
     private final Palavras palavras;
+    private final Yaml yaml;
 
     Argumentos(Letras letras, Palavras palavras) {
         this.letras = letras;
         this.palavras = palavras;
+        this.yaml = new Yaml(letras, palavras);
     }
 
     /** Onde começa a palavra que vem depois da opção, ou -1. A opção pode estar entre aspas, que não mudam nada. */
@@ -27,15 +26,31 @@ final class Argumentos {
         Aspa fecha = letras.aspa(fim);
         boolean citada = abre != null && fecha != null && abre.fechaCom(fecha);
         int depois = citada ? fecha.fim() : fim;
-        int seguinte = -1;
-        if (letras.comeca(NO_YAML, inicio)) {
-            seguinte = letras.fim(LINHA_DO_YAML, depois);
-        }
-        if (seguinte < 0 && letras.comeca(NA_LISTA, inicio)) {
+        int seguinte = naLinhaDeBaixo(inicio, depois);
+        if (seguinte < 0 && (citada || naLista(inicio))) {
             seguinte = letras.fim(VIRGULA, depois);
         }
         int espacos = letras.espacos(depois);
         return seguinte < 0 && espacos > depois ? espacos : seguinte;
+    }
+
+    /** Em YAML, cada palavra vem numa linha que começa com um traço. */
+    private int naLinhaDeBaixo(int inicio, int depois) {
+        return yaml.item(inicio) ? letras.fim(LINHA_DO_YAML, depois) : -1;
+    }
+
+    private boolean naLista(int inicio) {
+        int i = inicio;
+        while (letras.espaco(i - 1) && i > 0) {
+            i--;
+        }
+        return i > 0 && "[,({".indexOf(letras.letra(i - 1)) >= 0;
+    }
+
+    /** O valor na palavra seguinte, que em YAML é a linha toda. */
+    Faixa le(int seguinte, int fimDaOpcao, AspasAbertas fora) {
+        boolean linhaToda = letras.aspa(seguinte) == null && !letras.mesmaLinha(fimDaOpcao, seguinte) && yaml.item(seguinte);
+        return linhaToda ? yaml.linha(seguinte, letras.tamanho()) : palavras.le(seguinte, fora);
     }
 
     boolean opcao(int inicio) {

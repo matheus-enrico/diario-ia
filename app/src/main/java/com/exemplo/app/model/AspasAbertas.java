@@ -11,7 +11,7 @@ import java.util.List;
  */
 final class AspasAbertas {
 
-    private static final int MAIS_FUNDO = 16;
+    static final int MAIS_FUNDO = 16;
 
     private final Letras letras;
     private final List<Aspa> abertas = new ArrayList<>();
@@ -137,6 +137,11 @@ final class AspasAbertas {
 
     int quantas() {
         return abertas.size();
+    }
+
+    /** As que abriram em cada profundidade, a partir de 0, a mais de fora. */
+    Aspa aberta(int profundidade) {
+        return abertas.get(profundidade);
     }
 
     /** Se as aspas são iguais a umas que já estavam abertas. */

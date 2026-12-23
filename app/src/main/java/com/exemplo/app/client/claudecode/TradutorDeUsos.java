@@ -7,7 +7,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -75,6 +74,6 @@ final class TradutorDeUsos {
 
     private static Optional<String> site(String endereco) {
         Matcher servidor = SERVIDOR.matcher(endereco.strip());
-        return servidor.matches() ? Optional.of(servidor.group(1).toLowerCase(Locale.ROOT)) : Optional.empty();
+        return servidor.matches() ? Optional.of(servidor.group(1)) : Optional.empty();
     }
 }

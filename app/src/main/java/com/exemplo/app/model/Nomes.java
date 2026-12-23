@@ -25,25 +25,24 @@ final class Nomes {
     private static final Pattern SINAL_DA_CREDENCIAL = Pattern.compile(SINAL + "|(?<=[\"'`]),(?=\\s*+\\\\*+[\"'`])");
     private static final Pattern LINHAS = Pattern.compile("\\s*+");
     private static final Pattern OPCAO_SEM_SEGREDO = Pattern.compile("(?:stdin|file|path|env)$", Pattern.CASE_INSENSITIVE);
-    /** Depois destas palavras, {@code "SENHA=a b"} é um texto só, e não um comando com a senha no começo. */
-    private static final Pattern RECEBE_ATRIBUICAO = Pattern.compile(
-            "(?<=(?:^|[\\s\"'`,(\\[])(?:export|declare|local|readonly|setx|set|env|-e"
-            + "|-E|-d|-D|-F|-H|-o|-v|-var|--(?:env|build-arg|set|set-string|data|data-raw|data-urlencode|form|header|from-literal|var))"
-            + "\\\\{0,7}[\"'`]?,?[ \\t]{1,4}\\\\{0,7}|(?:[\\[,(]|\\n[ \\t]{0,40}-)\\s{0,40}\\\\{0,7})[\"'`\\\\]");
-    private static final Pattern CREDENCIAL = Pattern.compile("(?:proxy-)?authorization", Pattern.CASE_INSENSITIVE);
-    private static final Pattern OUTRO_CAMPO = Pattern.compile("&[\\w.-]{1,40}+=");
     private static final Pattern ESQUEMA = Pattern.compile("(?:bearer|basic|token|apikey|negotiate)[ \\t]++", Pattern.CASE_INSENSITIVE);
 
     private final Letras letras;
     private final Valor valor;
+    private final Palavras palavras;
+    private final Yaml yaml;
     private final Argumentos argumentos;
     private final AspasAbertas abertas;
+    private final TextoEmVolta emVolta;
 
     Nomes(Letras letras, Palavras palavras) {
         this.letras = letras;
+        this.palavras = palavras;
         this.valor = new Valor(letras, palavras);
+        this.yaml = new Yaml(letras, palavras);
         this.argumentos = new Argumentos(letras, palavras);
         this.abertas = new AspasAbertas(letras);
+        this.emVolta = new TextoEmVolta(letras, palavras, abertas);
     }
 
     void marca(Marcas marcas) {
@@ -86,37 +85,49 @@ final class Nomes {
     }
 
     private Faixa depoisDoSinal(Faixa nome, int sinal, int depois, Marcas marcas) {
-        int entreAspas = fimEntreAspas(nome.inicio());
-        int inicio = inicioDoValor(sinal, depois);
-        if (entreAspas > inicio && letras.aspa(inicio) == null) {
-            Matcher campo = OUTRO_CAMPO.matcher(letras.texto()).region(inicio, entreAspas);
-            return new Faixa(inicio, campo.find() ? campo.start() : entreAspas);
-        }
-        if (letras.letra(sinal) == ':') {
-            int fimDoYaml = valor.marcaYaml(nome.inicio(), depois, abertas, marcas);
-            if (fimDoYaml > depois) {
-                return new Faixa(fimDoYaml, fimDoYaml);
+        int embaixo = letras.fim(LINHAS, depois);
+        if (emVolta.mesmaPalavra(nome.inicio())) {
+            Aspa fecha = emVolta.fecho(nome.inicio());
+            if (fecha == null || fecha.inicio() > depois) {
+                return ateFechar(embaixo, fecha);
             }
         }
-        return valor.le(inicio, abertas.ate(inicio));
-    }
-
-    /** Em JSON, o valor pode vir na linha de baixo. Em "token=" seguido de outra linha, ela já é outro comando. */
-    private int inicioDoValor(int sinal, int depois) {
-        boolean json = Aspa.aspas(letras.letra(letras.espacosAntes(sinal) - 1))
-                && (letras.letra(sinal) == ':' || letras.letra(depois - 1) == '>');
-        return json ? letras.fim(LINHAS, depois) : letras.espacos(depois);
-    }
-
-    /** Onde fecham as aspas que abriram logo antes do nome, se tudo dentro delas é o nome e o valor. Senão, -1. */
-    private int fimEntreAspas(int comeco) {
-        Aspa abre = abertas.queAbremEm(comeco);
-        if (abre == null) {
-            return -1;
+        // Em JSON, o valor pode vir na linha de baixo. Em "token=" seguido de outra linha, ela já é outro comando.
+        boolean json = Aspa.aspas(letras.letra(letras.espacosAntes(sinal) - 1)) && letras.letra(depois - 1) != '=';
+        boolean valorDeJson = json && "\"'`\\[{(".indexOf(letras.letra(embaixo)) >= 0;
+        Faixa linhas = valorDeJson ? null : emLinhas(nome, sinal, depois, marcas);
+        if (linhas != null) {
+            return linhas;
         }
-        boolean inteira = letras.letra(comeco) == '-' || letras.comeca(CREDENCIAL, comeco)
-                || letras.comeca(RECEBE_ATRIBUICAO, abre.inicio());
-        return inteira ? argumentos.fimEntreAspas(comeco, abertas) : -1;
+        int inicio = json ? embaixo : letras.espacos(depois);
+        return valor.le(nome.inicio(), inicio, abertas.ate(inicio), marcas);
+    }
+
+    /** O valor que, em YAML, são as linhas de baixo ou o resto desta. Nulo se não é assim. */
+    private Faixa emLinhas(Faixa nome, int sinal, int depois, Marcas marcas) {
+        int limite = emVolta.limite(depois);
+        if (letras.letra(depois - 1) == ':') {
+            int fim = yaml.marca(nome.inicio(), depois, limite, abertas, marcas);
+            return fim < 0 ? null : new Faixa(fim, fim);
+        }
+        int inicio = letras.espacos(depois);
+        boolean item = letras.letra(sinal) == '=' && letras.aspa(inicio) == null && yaml.item(nome.inicio());
+        return item ? yaml.linha(inicio, limite) : null;
+    }
+
+    /** Na palavra entre aspas, tudo depois do nome é o valor. Se elas não fecham, até o fim da linha. */
+    private Faixa ateFechar(int inicio, Aspa fecha) {
+        if (fecha == null) {
+            return new Faixa(inicio, letras.fimDaLinha(inicio));
+        }
+        if (letras.aspa(inicio) != null) {
+            Faixa comAspas = palavras.le(inicio, abertas.ate(inicio));
+            Aspa ultima = letras.aspa(comAspas.fim());
+            if (ultima != null && ultima.fim() == fecha.inicio()) {
+                return comAspas;
+            }
+        }
+        return palavras.ateFechar(inicio, fecha, abertas.ate(fecha.fim()));
     }
 
     /** O valor em "--password x". Vazio se não for uma opção com valor. */
@@ -126,7 +137,7 @@ final class Nomes {
             return nada;
         }
         int inicio = argumentos.seguinte(comeco, fim, abertas);
-        return inicio < 0 || argumentos.opcao(inicio) ? nada : valor.le(inicio, abertas.ate(inicio));
+        return inicio < 0 || argumentos.opcao(inicio) ? nada : argumentos.le(inicio, fim, abertas.ate(inicio));
     }
 
     /** Em "Bearer x", só o "x" é segredo. */
@@ -135,6 +146,6 @@ final class Nomes {
         if (fim < 0) {
             return segredo;
         }
-        return fim < segredo.fim() ? new Faixa(fim, segredo.fim()) : valor.le(fim, abertas.ate(fim));
+        return fim < segredo.fim() ? new Faixa(fim, segredo.fim()) : palavras.le(fim, abertas.ate(fim));
     }
 }

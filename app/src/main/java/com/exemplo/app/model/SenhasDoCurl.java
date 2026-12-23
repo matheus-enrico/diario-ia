@@ -6,10 +6,9 @@ import java.util.regex.Pattern;
 /** Acha a senha que o curl recebe junto do nome da pessoa, na opção "-u" ou "--user". */
 final class SenhasDoCurl {
 
-    /** O docker também tem "-u", sem segredo: "docker run -u 1000:1000". Só conta onde um comando pode começar. */
-    private static final Pattern CURL = Pattern.compile("(?=[-cCdp])(?:(?<curl>(?<![^\\s;&|(/\"'`,\\[])(?i:curl(?:\\.exe)?)(?![\\w.-]))"
-            + "|(?<outro>(?<=[;&|(\\n\"'`]\\s{0,8}(?:(?:sudo|time|exec|env)\\s{1,3})?)(?:docker|podman)(?=\\s))"
-            + "|(?<opcao>(?<![^\\s;&|(\"'`,\\[])(?:-[a-tv-zA-TV-Z0-9#]*+[uU]|--(?:proxy-)?+user(?![\\w-]))))");
+    private static final Pattern CURL = Pattern.compile("(?=[-cCdp])(?<![^\\s;&|(/\\\\\"'`,\\[])(?:(?<curl>(?i:curl(?:\\.exe)?)(?![\\w.-]))"
+            + "|(?<outro>(?:docker|podman)(?=\\s))|(?<opcao>-[a-tv-zA-TV-Z0-9#]*+[uU]|--(?:proxy-)?+user(?![\\w-])))");
+    private static final Pattern ANTES_DO_COMANDO = Pattern.compile("(?:sudo|time|exec|env)");
 
     private final Letras letras;
     private final Palavras palavras;
@@ -30,15 +29,29 @@ final class SenhasDoCurl {
         while (achado.find(i)) {
             i = achado.end();
             int aspas = abertas.ate(achado.start()).quantas();
-            if (achado.group("curl") != null) {
+            // Dentro de aspas que abriram depois do curl, "curl" e "; docker" são só um texto que ele recebe.
+            boolean argumento = aspasDoCurl >= 0 && aspas > aspasDoCurl;
+            if (achado.group("opcao") != null) {
+                i = aspasDoCurl < 0 ? i : Math.max(i, marcaSenha(achado.start(), i, marcas));
+            } else if (!argumento && achado.group("curl") != null) {
                 aspasDoCurl = aspas;
-            } else if (achado.group("outro") != null) {
-                // Dentro de aspas que abriram depois do curl, "; docker" é só um texto que ele recebe.
-                aspasDoCurl = aspas > aspasDoCurl ? aspasDoCurl : -1;
-            } else if (aspasDoCurl >= 0) {
-                i = Math.max(i, marcaSenha(achado.start(), i, marcas));
+            } else if (!argumento && comecaComando(achado.start())) {
+                aspasDoCurl = -1;
             }
         }
+    }
+
+    /** O docker também tem "-u", sem segredo: "docker run -u 1000:1000". Só conta onde um comando pode começar. */
+    private boolean comecaComando(int programa) {
+        int i = letras.espacosAntes(programa);
+        int palavra = i;
+        while (Character.isLetter(letras.letra(palavra - 1)) && i - palavra < 5) {
+            palavra--;
+        }
+        if (letras.fim(ANTES_DO_COMANDO, palavra) == i) {
+            i = letras.espacosAntes(palavra);
+        }
+        return ";&|(\n".indexOf(letras.letra(i - 1)) >= 0 && letras.letra(i - 2) != '\\';
     }
 
     /** Devolve até onde o texto já foi visto. */
@@ -52,7 +65,8 @@ final class SenhasDoCurl {
         } else {
             int pessoa = seguinte < 0 ? (letras.letra(fim) == '=' ? fim + 1 : fim) : seguinte;
             inicioDaPessoa = pessoa;
-            palavra = palavras.le(pessoa, abertas.ate(pessoa));
+            abertas.ate(pessoa);
+            palavra = seguinte < 0 ? palavras.le(pessoa, abertas) : argumentos.le(pessoa, fim, abertas);
         }
         int sinal = letras.texto().indexOf(':', palavra.inicio(), Math.max(palavra.inicio(), palavra.fim()));
         if (sinal < 0) {
