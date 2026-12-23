@@ -114,6 +114,40 @@ class MascaraTests {
         assertThat(esconde("echo Inventado77 && TOKEN=Inventado77; ls")).isEqualTo("echo [OCULTO] && TOKEN=[OCULTO]; ls");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "TOKENS=(\"Inventado77xyz\" \"Outro88abc\") && echo Inventado77xyz Outro88abc # TOKENS=[OCULTO] && echo [OCULTO] [OCULTO]",
+            "{\"tokens\": {\"Inventado77xyz\", \"Outro88abc\"}} && echo Inventado77xyz # {\"tokens\": [OCULTO]} && echo [OCULTO]"})
+    void valorCompridoEmListaComParentesesOuChavesEscondeRepeticoes(String cru, String esperado) {
+        assertThat(esconde(cru)).isEqualTo(esperado);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "https://ana:8080/abc@servidor/api # https://ana:[OCULTO]@servidor/api",
+            "http://ana:3000/abc@db/api # http://ana:[OCULTO]@db/api",
+            "https://ana:80/abc@servidor/api # https://ana:[OCULTO]@servidor/api",
+            "https://ana:443/abc@servidor/api # https://ana:[OCULTO]@servidor/api"})
+    void senhaDeEnderecoQueComecaComPortaEServidorSemPontoEEscondida(String cru, String esperado) {
+        assertThat(esconde(cru)).isEqualTo(esperado);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "kubectl create secret generic s --from-literal=\"password=a b\" # kubectl create secret generic s --from-literal=\"password=[OCULTO]\"",
+            "docker build --build-arg=\"API_KEY=a b\" . # docker build --build-arg=\"API_KEY=[OCULTO]\" .",
+            "helm upgrade app chart --set=\"password=a b\" # helm upgrade app chart --set=\"password=[OCULTO]\"",
+            "terraform apply -var=\"db_password=a b\" # terraform apply -var=\"db_password=[OCULTO]\""})
+    void opcaoComIgualEValorComEspacoEntreAspasEscondeInteiro(String cru, String esperado) {
+        assertThat(esconde(cru)).isEqualTo(esperado);
+    }
+
+    @Test
+    void blocoYamlComComentarioNaIndicacaoEscondeOValor() {
+        assertThat(esconde("password: | # segredo\n  Inventado77xyz\nnome: ana"))
+                .isEqualTo("password: | # segredo\n  [OCULTO]\nnome: ana");
+    }
+
     @Test
     void valorCurtoSoNaPosicaoReconhecida() {
         assertThat(esconde("--password ana /home/ana")).isEqualTo("--password [OCULTO] /home/ana");
