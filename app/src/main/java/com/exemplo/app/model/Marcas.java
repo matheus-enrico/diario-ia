@@ -3,6 +3,8 @@ package com.exemplo.app.model;
 import java.util.BitSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * As letras de um texto que são segredo. Marca posições, e não valores: em "--password ana /home/ana", só o primeiro "ana"
@@ -11,6 +13,7 @@ import java.util.Set;
 final class Marcas {
 
     private static final String OCULTO = "[OCULTO]";
+    private static final Pattern ITEM = Pattern.compile("[^\\s,\"'`\\[\\]]++");
     private static final int COMPRIDO = 8;
     private static final int MAIS_VALORES = 50;
 
@@ -27,8 +30,18 @@ final class Marcas {
             return;
         }
         secretas.set(valor.inicio(), valor.fim());
-        if (compridos.size() < MAIS_VALORES) {
+        if (texto.charAt(valor.inicio()) == '[') {
+            guardaItens(valor);
+        } else {
             guardaSeComprido(valor);
+        }
+    }
+
+    /** Numa lista, o segredo que pode se repetir é cada item, e não ela inteira. */
+    private void guardaItens(Faixa lista) {
+        Matcher item = ITEM.matcher(texto).region(lista.inicio(), lista.fim());
+        while (compridos.size() < MAIS_VALORES && item.find()) {
+            guardaSeComprido(new Faixa(item.start(), item.end()));
         }
     }
 
@@ -42,7 +55,7 @@ final class Marcas {
         while (fim > inicio && !Character.isLetterOrDigit(texto.charAt(fim - 1))) {
             fim--;
         }
-        if (fim - inicio < COMPRIDO) {
+        if (fim - inicio < COMPRIDO || compridos.size() == MAIS_VALORES) {
             return;
         }
         String miolo = texto.substring(inicio, fim);

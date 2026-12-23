@@ -1,65 +1,92 @@
 package com.exemplo.app.model;
 
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Descobre onde fecha a lista que é o valor de um nome: {@code "tokens": ["x", "y"]}. */
+/** Descobre onde fecha a lista que é o valor de um nome: {@code "tokens": ["x", null, "y"]} ou {@code TOKENS=("x" "y")}. */
 final class Listas {
 
-    private static final Pattern LISTA_SEM_ASPAS = Pattern.compile("\\[[^\\[\\]\\n\"'`;&|]{0,1000}+](?![\\p{L}\\p{N}])");
-    private static final Pattern LISTA = Pattern.compile("\\[(?:\\s*+(?:\\\\*+[\"'`]|[\\[{])|\\s*+\\n)");
-    private static final int MAIS_LISTAS_SEM_FIM = 50;
+    /** Começa como lista mesmo que não feche: com aspas, outra lista, quebra de linha ou vírgula. */
+    private static final Pattern LISTA = Pattern.compile(
+            "\\[(?:\\s*+(?:\\\\*+[\"'`]|[\\[{])|\\s*+\\n|[\\w.+-]{0,60}+\\s*+,\\s*+[\"'\\\\\\n])");
+    /** Entre chaves, só com aspas: em "{x}", as chaves fazem parte da senha. */
+    private static final Pattern COMECO = Pattern.compile("[\\[(]|\\{\\s*+\\\\*+[\"'`]");
+    private static final int MAIS_LISTAS_SEM_FIM = 20;
+    private static final int COMPRIDA = 1_000;
 
-    private final String texto;
-    private final Valor valor;
+    private final Letras letras;
+    private final Palavras palavras;
     private int semFim;
 
-    Listas(String texto, Valor valor) {
-        this.texto = texto;
-        this.valor = valor;
+    Listas(Letras letras, Palavras palavras) {
+        this.letras = letras;
+        this.palavras = palavras;
     }
 
     /**
      * A posição depois do colchete que fecha a lista, ou -1 se ali não começa uma. Sem ele, vale o primeiro da linha, e sem
      * nenhum, o fim do texto.
      */
-    int fim(int inicio) {
-        if (!LISTA.matcher(texto).region(inicio, texto.length()).lookingAt()) {
-            Matcher simples = LISTA_SEM_ASPAS.matcher(texto).region(inicio, texto.length());
-            return simples.lookingAt() ? simples.end() : -1;
+    int fim(int inicio, AspasAbertas fora) {
+        if (!letras.comeca(COMECO, inicio)) {
+            return -1;
         }
+        char abre = letras.letra(inicio);
+        char fecha = "])}".charAt("[({".indexOf(abre));
         // Cada lista sem fim é lida até o fim do texto: muitas assim só aparecem em texto feito para travar.
         if (semFim == MAIS_LISTAS_SEM_FIM) {
-            return texto.length();
+            return letras.tamanho();
         }
-        int fecha = colcheteQueFecha(inicio);
-        if (fecha < 0) {
-            semFim++;
-            fecha = texto.indexOf(']', inicio, valor.fimDaLinha(inicio));
+        int parada = fechamento(inicio, abre, fecha, fora);
+        if (letras.letra(parada) == fecha) {
+            return parada + 1;
         }
-        return fecha < 0 ? texto.length() : fecha + 1;
+        semFim += parada - inicio > COMPRIDA ? 1 : 0;
+        if (!letras.comeca(LISTA, inicio)) {
+            return -1;
+        }
+        int naLinha = letras.texto().indexOf(']', inicio, Math.min(parada, letras.fimDaLinha(inicio)));
+        return naLinha < 0 ? parada : naLinha + 1;
     }
 
-    private int colcheteQueFecha(int inicio) {
+    /** O que fecha a lista, ou onde a procura parou: no que fecha as aspas ou o comando de fora, ou no fim do texto. */
+    private int fechamento(int inicio, char abre, char fecha, AspasAbertas fora) {
         int abertos = 0;
         int i = inicio;
-        while (i < texto.length()) {
-            int barras = valor.barras(i);
-            char letra = valor.letra(i + barras);
-            i += barras;
-            if (Valor.aspas(letra)) {
-                int fecha = valor.fechamento(i + 1, letra, barras);
-                if (fecha < 0) {
-                    return -1;
-                }
-                i = fecha + valor.barras(fecha);
-            } else if (letra == '[') {
-                abertos++;
-            } else if (letra == ']' && --abertos == 0) {
-                return i;
+        int anterior = -1;
+        while (i < letras.tamanho() && i != anterior) {
+            anterior = i;
+            char letra = letras.letra(i);
+            abertos += saldo(letra, abre, fecha);
+            if (letra == '\\' || Aspa.aspas(letra)) {
+                i = depoisDasAspas(i, fora);
+            } else if (abertos > 0 && !fechaComando(letra, abre, fora)) {
+                i++;
             }
-            i++;
         }
-        return -1;
+        return i;
+    }
+
+    private static int saldo(char letra, char abre, char fecha) {
+        if (letra == abre) {
+            return 1;
+        }
+        return letra == fecha ? -1 : 0;
+    }
+
+    private static boolean fechaComando(char letra, char abre, AspasAbertas fora) {
+        return letra == ')' && abre != '(' && fora.noParentese();
+    }
+
+    /** Depois do texto entre aspas que começa ali. A mesma posição, se são as de fora que fecham. */
+    private int depoisDasAspas(int i, AspasAbertas fora) {
+        Aspa aspa = letras.aspa(i);
+        if (aspa == null) {
+            return i + letras.barras(i);
+        }
+        if (fora.encerra(aspa)) {
+            return i;
+        }
+        Aspa fecha = fora.apostrofo(aspa) ? null : palavras.fechamento(aspa, fora);
+        return fecha == null ? aspa.fim() : fecha.fim();
     }
 }

@@ -50,6 +50,7 @@ class MascaraTests {
         String chave = comeco + fim + "INVENTADO7X9";
 
         assertThat(esconde("echo " + chave + " | sh")).isEqualTo("echo " + O + " | sh");
+        assertThat(esconde("echo x-" + chave + "_copia ls")).isEqualTo("echo x-" + O + ("AK".equals(comeco) ? "_copia" : "") + " ls");
         assertThat(esconde("\"" + chave + "\", e segue")).isEqualTo("\"" + O + "\", e segue");
     }
 
@@ -71,6 +72,7 @@ class MascaraTests {
         String jwt = "ey" + "JhbGci" + ".ey" + "JzdWIi" + ".assina-tura_7";
 
         assertThat(esconde("echo " + jwt + " fim")).isEqualTo("echo " + O + " fim");
+        assertThat(esconde("echo jwt-" + jwt + " a_" + jwt)).isEqualTo("echo jwt-" + O + " a_" + O);
         assertThat(esconde("veja " + jwt + ".")).isEqualTo("veja " + O + ".");
     }
 
@@ -96,7 +98,9 @@ class MascaraTests {
             "comando --password --user ana", "https://servidor:8080/a@b", "C:/pasta/a.txt", "ana@exemplo.com: oi", "npm_config_cache",
             "a task sk-learn e o desk-1234567", "os prefixos ghp_ e glpat-", "eyJ sozinho", "password=\"\" mvn test",
             "\"credentials\": {\"nome\": \"ana\"}", "credentials: {\n  \"nome\": \"ana\"\n}", "token.github=\nmvn test",
-            "\"token\"=\nmvn test", "token.txt:12-14", "src/Token.java:[12,5] erro", "src/token.test.ts:12:5: erro", "curl x -u"})
+            "\"token\"=\nmvn test", "token.txt:12-14", "npm_config_strict_ssl=false",
+            "curl x && sudo docker run -u 1000:1000 imagem", "keyJson.a.b",
+            "src/Token.java:[12,5] erro", "src/token.test.ts:12:5: erro", "curl x -u"})
     void textoComumNaoMuda(String texto) {
         assertThat(esconde(texto)).isEqualTo(texto);
         assertThat(esconde("token: abc123 e segue a frase")).isEqualTo("token: [OCULTO] e segue a frase");
@@ -106,6 +110,7 @@ class MascaraTests {
     void valorComprido() {
         assertThat(esconde("--password Inventado77 && mysql -pInventado77; echo Inventado77x"))
                 .isEqualTo("--password [OCULTO] && mysql -p[OCULTO]; echo [OCULTO]x");
+        assertThat(esconde("tokens: [1, \"Inventado77\"]; echo Inventado77 1")).isEqualTo("tokens: [OCULTO]; echo [OCULTO] 1");
         assertThat(esconde("echo Inventado77 && TOKEN=Inventado77; ls")).isEqualTo("echo [OCULTO] && TOKEN=[OCULTO]; ls");
     }
 
@@ -125,7 +130,14 @@ class MascaraTests {
             "password=\"abc\\\\\" ls # password=\"[OCULTO]\" ls",
             "password=\"abc && x; y\" ls # password=\"[OCULTO]\" ls",
             "password=\"abc\"'resto' ls # password=\"[OCULTO]' ls",
+            "password=ab\"c\\\" d\"ef ls # password=[OCULTO] ls",
+            "password=\"abc\"\"d\\\" e\" ls # password=\"[OCULTO]\" ls",
+            "password=\"abc\"\\$x ls # password=\"[OCULTO] ls",
+            "password='abc\\' ls # password='[OCULTO]' ls",
+            "password=\"abc\\\\\\\" d\" ls # password=\"[OCULTO]\" ls",
+            "echo \"senha=\" && ls \"a b\" # echo \"senha=\" && ls \"a b\"",
             "password=ab\"cd # password=[OCULTO]",
+            "curl -uana:abc,d:e x # curl -uana:[OCULTO] x",
             "password=ab\"c d\"ef ls # password=[OCULTO] ls",
             "password=ab\\ cd ls # password=[OCULTO] ls",
             "password=ab&cd # password=[OCULTO]",
@@ -162,6 +174,66 @@ class MascaraTests {
         assertThat(esconde(cru)).isEqualTo(esperado);
     }
 
+    /**
+     * O mesmo trecho pede respostas diferentes conforme as aspas que já estavam abertas antes dele: nenhum padrão que olhe só
+     * em volta da forma acerta os dois lados.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "password=ab\" cd\" ls # password=[OCULTO]\" ls # password=[OCULTO]\" cd\" ls",
+            "curl -d \"; docker \" -"
+                    + "u ana:abc x # curl -d \"; docker \" -"
+                    + "u ana:[OCULTO] x # curl -d \"; docker \" -"
+                    + "u ana:abc x"})
+    void asAspasDeForaMudamOndeOSegredoTermina(String trecho, String sozinho, String depoisDeAspas) {
+        assertThat(esconde(trecho)).isEqualTo(sozinho);
+        assertThat(esconde("echo \"" + trecho)).isEqualTo("echo \"" + depoisDeAspas);
+    }
+
+    /** Pôr aspas numa palavra não muda o que o terminal entende dela. */
+    @ParameterizedTest
+    @ValueSource(strings = {"mysql \"--password\" \"V\" loja", "mysql '--password' V loja", "mysql \"--password=V\" loja",
+            "sh -c \"mysql \\\"--password\\\" \\\"V\\\" loja\"", "terraform -password V x", "[mysql, --password, V, loja]",
+            "args:\n  - --password\n  - V\n  - loja", "args:\n  - \"-u\"\n  - x",
+            "curl \"-u\" \"ana:V\" x", "curl '-u' ana:V x", "curl -4u ana:V x", "curl -s6u ana:V x", "curl \"-uana:V\" x",
+            "curl \"--user=ana:V\" x", "curl -u ana:\"V\" x", "curl -u'ana:V' x", "curl -u \"ana\":\"V\" x", "[curl, -u, ana:V, x]",
+            "args:\n  - curl\n  - -u\n  - ana:V", "curl -d \"x\\\\\" -d \";docker \" -u ana:V x", "curl -d 'x\\' -d ';docker ' -u ana:V x",
+            "curl -d \"it's\" -d '; docker ' -u ana:V x", "sh -c 'curl -d \"; docker x\" -u \"ana:V\"' && ls",
+            "cfg[token]=V", "cfg['token'] = V", "cfg[token][0]=V", "cfg[token].novo: V", "([password]=V [b]=c)",
+            "tokens:\n  - V\n  - \"V\"\nnome: ana", "password: |\n  V\nnome: ana", "\"Senha do banco\": \"V\"",
+            "X=\"$(curl -u \"ana:V\" x)\" ls", "token[]=V&x=1", "?a%5Btoken%5D=V&x=1", "TOKEN ?= V",
+            "x.setHeader(\"Authorization\", \"Bearer V\")", "curl.exe -u ana:V x", "curl -H \"X-Api-Key: V\" x",
+            "docker run -e \"SENHA=V\" x", "psql \"postgresql://ana:V@servidor/loja\""})
+    void asAspasDaPalavraNaoMudamOSegredo(String forma) {
+        for (String segredo : new String[] {"Inventado77xyz", "zeca"}) {
+            assertThat(esconde(forma.replace("V", segredo))).as(segredo).isEqualTo(forma.replace("V", O));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"mysql \"--password=V W\" loja", "{\"env\": [\"TOKEN=V W\", \"X=1\"]}",
+            "docker run -e \"SENHA=V W\" x", "curl -H \"X-Api-Key: V W\" x",
+            "curl \"-" + "uana:V W\" x", "curl -H 'Authorization: Outro V W' x", "curl -" + "u 'ana:V W' x", "curl -d \"senha=V W&nome=ana\" x"})
+    void naPalavraEntreAspasOSegredoTemEspacos(String forma) {
+        String esperado = forma.replace("Outro V", "V").replace("V W", O);
+        assertThat(esconde(forma.replace("V", "abc").replace("W", "def"))).isEqualTo(esperado);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', quoteCharacter = '~', value = {
+            "https://ana:/abc@servidor/api # https://ana:[OCULTO]@servidor/api",
+            "postgresql://ana:?abc@servidor/loja # postgresql://ana:[OCULTO]@servidor/loja",
+            "postgresql://ana:123/abc@servidor:5432/loja # postgresql://ana:[OCULTO]@servidor:5432/loja",
+            "https://ana:123/abc@servidor/api # https://ana:[OCULTO]@servidor/api",
+            "https://ana:8080/abc@servidor.exemplo/api # https://ana:[OCULTO]@servidor.exemplo/api",
+            "'https://ana:abc\"d@servidor' ls # 'https://ana:[OCULTO]@servidor' ls",
+            "\"postgresql://ana:abc'd@servidor/loja\" ls # \"postgresql://ana:[OCULTO]@servidor/loja\" ls",
+            "{\"a\":\"http://localhost:8080/@x/y\",\"b\":\"c@d\"} # {\"a\":\"http://localhost:8080/@x/y\",\"b\":\"c@d\"}",
+            "http://a.exemplo:3000/@x/y@1.2.3 # http://a.exemplo:3000/@x/y@1.2.3"})
+    void senhaDeEnderecoVaiAteAUltimaArroba(String cru, String esperado) {
+        assertThat(esconde(cru)).isEqualTo(esperado);
+    }
+
     @Test
     void aspasSemFimEscondemSoAPropriaLinha() {
         assertThat(esconde("senha=\"abc def\nmvn test")).isEqualTo("senha=\"[OCULTO]\nmvn test");
@@ -175,7 +247,7 @@ class MascaraTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"[\n  \"abc\",\n  \"def\"\n]", "[\"a]b\", \"def\"]", "['a]b', ['def'], 'ghi']", "[{\"nome\": \"x\"}, \"def\"]",
-            "[abc, def]", "[]"})
+            "[abc, def]", "[]", "(\"a b\" \"def\")", "(abc def)", "{\"a b\", \"def\"}"})
     void listaEEscondidaAteOColcheteQueAFecha(String lista) {
         String esperado = "{\"tokens\": [OCULTO], \"nome\": \"ana\"}";
         assertThat(esconde("{\"tokens\": " + lista + ", \"nome\": \"ana\"}")).isEqualTo(esperado);

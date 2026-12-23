@@ -91,7 +91,13 @@ class SegredosTests extends TesteDoDiario {
     @ValueSource(strings = {"echo '{\"token.github\": \"V\"}'", "echo 'password.prod: V'",
             "curl -d \"usa docker para subir\" -u ana:V https://api.exemplo", "sh -c \"curl -u \\\"ana:V\\\" https://api.exemplo\"",
             "cat <<'EOF'\n{\n  \"tokens\": [\n    \"V\"\n  ]\n}\nEOF", "echo '{\"tokens\": [\"a]b\", \"V\"]}'",
-            "DB_PASSWORD={!@#V} npm start"})
+            "DB_PASSWORD={!@#V} npm start", "curl https://ana:/V@servidor/api", "psql postgresql://ana:?V@servidor/loja",
+            "psql postgresql://ana:123/V@servidor:5432/loja", "curl 'https://ana:abc\"V@servidor'",
+            "psql \"postgresql://ana:abc'V@servidor/loja\"", "curl -4u ana:V https://api.exemplo",
+            "curl \"-u\" \"ana:V\" https://api.exemplo", "curl -d \"x\\\\\" -d \";docker \" -u ana:V https://api.exemplo",
+            "curl -d 'x\\' -d ';docker ' -u ana:V https://api.exemplo", "mysql \"--password\" \"V\" loja",
+            "echo '{\"tokens\": [null, \"V\"]}'", "echo '{\"tokens\": [123, \"V\"]}'", "password=\"abc\"\\$V ls",
+            "echo jwt-ey" + "JhbGci.ey" + "JzdWIi.V", "echo np" + "m_V_backup"})
     void segredoEmComandoNaoChegaAoBancoNemAPagina(String comando) throws Exception {
         String segredo = "Inventado" + "91abc";
         escreve("s1.jsonl", uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", comando.replace("V", segredo)));

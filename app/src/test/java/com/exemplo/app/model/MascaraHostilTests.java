@@ -42,7 +42,13 @@ class MascaraHostilTests {
         hostis.addAll(List.of(
                 "a", "\\", "\"", "'", ";", "&a", ";a.", " ", "=", "a1a1a1a1", "\n", "\";", "pwd='\\", "pwd:[a ", "pwd=a\";",
                 "--pwd ", "--pwd \"", "--pwd\",\"", "pwd=['\"]\n", "pwd=[\"a\" ",
-                "pwd=[\n", "pwd: [[\"", "/-u", "docker;curl ", "curl;docker ", "curl '; docker "));
+                "pwd=[\n", "pwd: [[\"", "/-u", "docker;curl ", "curl;docker ", "curl '; docker ",
+                "pwd[a]", "pwd[pwd]", "pwd]", "\"pwd a",
+                "pwd:\n- ", "pwd:\n- a\n", "pwd: |\n a\n", "pwd: |\n", "-d \"pwd=a", "-d \"pwd=a\" ",
+                "\\'a", "'a\\'", "x'a", "pwd=a'b\n", "curl -4u",
+                "$(", "\"$(", "$(pwd=a \"", "pwd=(", "pwd=(a ", "pwd={\"", "setHeader(\"Authorization\", \"", "curl -u ana:\"",
+                "- --pwd\n", "[--pwd, ", "authorization-", "eyJ-", "eyJa.b",
+                "npm_a", "npm_a1b2c3_", "https://a:8080/", "https://a:80@", "pwd=\\\"a\\\\\\\"", "\"pwd='a ", "x -"));
         hostis.parallelStream().forEach(pedaco -> confere(pedaco, pedaco.repeat(QUATRO_MB / pedaco.length())));
         List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "]", ",", "a\n", "&rm ", "{\"").parallelStream().forEach(pedaco -> {
             String resto = pedaco.repeat(QUATRO_MB / pedaco.length());
@@ -56,6 +62,7 @@ class MascaraHostilTests {
     void mascaraAguentaAspasERepeticoesFeitasParaTravar() {
         confere("aspas cada vez mais fundas", IntStream.range(1, 2800)
                 .mapToObj(i -> "senha=" + "\\".repeat(i) + "\"\n").collect(Collectors.joining()));
+        confere("listas que as aspas de fora cortam", ("\"" + "pwd=[ ".repeat(1600) + "\" ").repeat(QUATRO_MB / 9602));
         // Cinquenta segredos quase iguais ao texto inteiro: a pior busca de repetições.
         confere("repetições", IntStream.range(10, 60).mapToObj(i -> "token=" + "a".repeat(20_000) + i + " ")
                 .collect(Collectors.joining()) + "a".repeat(QUATRO_MB - 50 * 20_010));

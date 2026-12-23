@@ -6,48 +6,96 @@ import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** Combina forma, nome, aspas, valor, o que vem depois e lugar. O texto esperado vem do sorteio, e não da máscara. */
+/**
+ * Combina forma, nome, aspas, valor, o que vem depois, lugar e quantos comandos há em volta. O texto esperado vem do sorteio,
+ * e não da máscara: as mesmas mudanças são feitas no texto com o segredo e no texto já com [OCULTO].
+ */
 class MascaraSorteioTests {
 
     private static final int SORTEIOS = 200_000;
-    /** Faltam as minúsculas sem as quais não se escreve um comando conhecido: em "ab;ls x", o "ls" ficaria à vista. */
-    private static final String LETRAS = "bghjkltvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    /** Faltam as minúsculas sem as quais não se escreve um comando conhecido: em "ab;ls x", o "ls" ficaria à vista. O P faria "PWD". */
+    private static final String LETRAS = "bghjkltvwxyzABCDEFGHIJKLMNOQRSTUVWXYZ0123456789";
 
     private static final List<String> ANTES_DO_NOME = List.of("", "DB_", "minha-", "x_", "spring.datasource.", "app.");
     private static final List<String> NOMES = List.of("senha", "password", "passwd", "pwd", "secret", "token", "api_key", "apikey",
             "access_key", "private_key", "client_secret", "credential", "PASSWORD", "Senha", "apiKey");
     private static final List<String> DEPOIS_DO_NOME = List.of("", "s", "_prod", "-novo", ".github", ".prod.eu", "2", ".x-y");
-    /** N é o nome, e V, o valor com as aspas dele. */
-    private static final List<String> COM_NOME = List.of("N=V", "N:V", "N: V", "N = V", "N : V", "N := V", "--N=V", "--N V", "'N': V",
-            "\"N\": V", "\"N\":V", "\"N\" => V", "cfg[\"N\"] = V");
-    private static final List<String> SEM_NOME = List.of("Authorization: Bearer V", "authorization: Basic V",
-            "curl -u ana:V", "curl -sSu ana:V", "curl --user ana:V", "curl -uana:V", "curl -d 'usa docker' -u ana:V",
-            "curl https://x.exemplo && docker ps && curl --user=ana:V");
+    /** N é o nome, V, o valor com as aspas dele, L, uma lista, T, um texto que está todo entre as aspas da forma, e U, de endereço. */
+    private static final List<String> COM_NOME = List.of(
+            "N=V", "N:V", "N: V", "N = V", "N : V", "N := V", "'N': V", "\"N\": V", "\"N\":V",
+            "\"N\" => V", "\"N\":\n  V", "\"N do banco\": V",
+            "--N=V", "--N V", "-N V", "\"--N\" V", "'--N' V", "\"--N\"=V", "--N \\\n  V", "\"--N=T\"", "docker run -e \"N=T\"",
+            "[\"x\", \"--N\", \"T\"]", "a:\n  - --N\n  - V",
+            "cfg[\"N\"] = V", "cfg['N']=V", "cfg[N]=V", "env[N]: V", "cfg[N][0]=V", "N[prod]=V", "([N]=V [b]=c)", "N[]=V",
+            "a%5BN%5D=V", "{\"env\": [\"N=T\", \"X=1\"]}", "N ?= V",
+            "N: L", "\"N\": L", "'N': L", "N=L", "cfg[N] = L", "{\"a\": 1, \"N\": L, \"b\": [2]}", "N:\n  - V\n  - V\nb: c");
+    private static final List<String> SEM_NOME = List.of(
+            "Authorization: Bearer V", "authorization: Basic V", "-H \"Authorization: Bearer T\"",
+            "{\"Authorization\": \"Bearer T\"}", "curl -u ana:V", "curl -sSu ana:V", "curl --user ana:V", "curl -uana:V",
+            "curl.exe -u ana:V", "x.setHeader(\"Authorization\", \"Bearer T\")", "curl -4u ana:V",
+            "curl -s6u ana:V", "curl -4sSuana:V", "curl \"-u\" ana:V", "curl '-u' \"ana:T\"", "curl \"-u\" \"ana:T\"", "curl -u \"ana:T\"",
+            "curl \"-uana:T\"", "curl \"--user=ana:T\"", "curl -u \"ana\":V", "curl -u \\\n ana:V", "[\"curl\", \"-u\", \"ana:T\"]",
+            "curl -d 'usa docker' -u ana:V", "curl -d '; docker ' -u ana:V", "curl -d \"x\\\\\" -d \"; docker \" -u ana:V",
+            "curl -d 'x\\' -d '; docker ' -u ana:V", "curl -d \"d'água\" -d '; docker ' -u ana:V",
+            "https://ana:U@servidor.exemplo:8443/x", "'postgresql://ana:U@servidor/loja'", "\"redis://:U@servidor:6379\"",
+            "curl https://ana:U@servidor.exemplo/x?y=z#w", "curl https://x.exemplo && docker run -u 1000:1000 b && curl --user=ana:V");
     private static final List<String> DEPOIS_DO_VALOR = List.of("", " ", "\n", " && mvn test", "&&mvn test", "; rm -rf build",
             ";rm -rf build", " | tee saida", "|tee saida", " & ls", "||ls", "\nmvn test", " e segue a frase", ", e segue", ".", ") ls",
-            " meu-comando x");
+            " meu-comando x", " \"a b\" 'c d'",
+            " && docker run -u 1000:1000 imagem");
     private static final List<String> ANTES = List.of("", "cd /home/ana && ", "echo oi; ", "cat > a <<'FIM'\n", "  ", "o valor é ", "(",
-            "linha 1\n\tlinha 2 ", "https://x.exemplo:8080/a?b=c ");
+            "linha 1\n\tlinha 2 ", "https://x.exemplo:8080/a?b=c ", "echo \"a b\" 'c d' && ", "d'água e ", "echo \"it's\"; ",
+            "echo 'a\\' \"b\\\\\" ");
 
     @Test
     void escondeSoOValorEmQualquerCombinacao() {
         long inicio = System.nanoTime();
         for (int i = 0; i < SORTEIOS; i++) {
-            long semente = inicio + i;
-            Random acaso = new Random(semente);
-            boolean comNome = acaso.nextInt(4) > 0;
-            String forma = um(acaso, comNome ? COM_NOME : SEM_NOME)
-                    .replace("N", um(acaso, ANTES_DO_NOME) + um(acaso, NOMES) + um(acaso, DEPOIS_DO_NOME));
-            String aspas = um(acaso, List.of("", "'", "\"", "\\\""));
-            String valor = aspas.isEmpty() ? semAspas(acaso) : entreAspas(acaso, aspas);
-            String moldura = um(acaso, ANTES) + forma.replace("V", aspas + "\0" + aspas) + um(acaso, DEPOIS_DO_VALOR);
-            // Aspas com barra só existem dentro de outro texto entre aspas.
-            moldura = aspas.length() == 2 ? "sh -c \"" + moldura + "\"" : moldura;
-
-            String cru = moldura.replace("\0", valor);
-            assertThat(TextoSeguro.de(new TextoCru(cru)).valor()).as("semente %d, texto: %s", semente, cru)
-                    .isEqualTo(moldura.replace("\0", "[OCULTO]"));
+            confere(inicio + i);
         }
+    }
+
+    private static void confere(long semente) {
+        Random acaso = new Random(semente);
+        String forma = um(acaso, acaso.nextInt(4) > 0 ? COM_NOME : SEM_NOME)
+                .replace("N", um(acaso, ANTES_DO_NOME) + um(acaso, NOMES) + um(acaso, DEPOIS_DO_NOME));
+        String antes = um(acaso, ANTES);
+        Texto texto = new Texto(antes, antes);
+        for (char letra : forma.toCharArray()) {
+            texto = texto.mais(switch (letra) {
+                case 'V' -> valor(acaso);
+                case 'T' -> new Texto(entreAspas(acaso, "\""), "[OCULTO]");
+                case 'U' -> new Texto(deEndereco(acaso), "[OCULTO]");
+                case 'L' -> new Texto(lista(acaso), "[OCULTO]");
+                default -> new Texto(String.valueOf(letra), String.valueOf(letra));
+            });
+        }
+        String depois = um(acaso, DEPOIS_DO_VALOR);
+        texto = texto.mais(new Texto(depois, depois));
+        for (int nivel = acaso.nextInt(4); nivel > 1; nivel--) {
+            boolean troca = acaso.nextInt(3) == 0 && !texto.cru().matches("(?s).*[()].*");
+            texto = troca
+                    ? new Texto("X=\"$(" + texto.cru() + ")\" b \"c d\"", "X=\"$(" + texto.esperado() + ")\" b \"c d\"")
+                    : new Texto(dentroDeOutroComando(texto.cru()), dentroDeOutroComando(texto.esperado()));
+        }
+        assertThat(TextoSeguro.de(new TextoCru(texto.cru())).valor()).as("semente %d, texto: %s", semente, texto.cru())
+                .isEqualTo(texto.esperado());
+    }
+
+    private record Texto(String cru, String esperado) {
+
+        Texto mais(Texto outro) {
+            return new Texto(cru + outro.cru, esperado + outro.esperado);
+        }
+    }
+
+    private static String dentroDeOutroComando(String texto) {
+        return "sh -c \"x " + texto.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static Texto valor(Random acaso) {
+        String aspas = um(acaso, List.of("", "", "'", "\""));
+        return new Texto(aspas + (aspas.isEmpty() ? semAspas(acaso) : entreAspas(acaso, aspas)) + aspas, aspas + "[OCULTO]" + aspas);
     }
 
     /**
@@ -59,22 +107,45 @@ class MascaraSorteioTests {
         StringBuilder valor = new StringBuilder(comeco).append(letras(acaso));
         for (int i = acaso.nextInt(4); i > 0; i--) {
             valor.append(um(acaso, List.of(
-                            ";", "&", "|", ",", "!", "@", "#", "$", "%", "^", "*", "+", "-", "_", "/", "?", ".", "~", "(", "}")))
+                            ";", "&", "|", ",", "!", "@", "#", "$", "%", "^", "*", "+", "-", "_", "/", "?", ".", "~", "(", "}",
+                            "\\$", "\\ ",
+                            "\"b c\"", "\"b \\\" c\"", "'b c'", "\"b\"'c d'", "\"\\\\\"")))
                     .append(letras(acaso));
         }
         return valor.toString();
     }
 
-    /** Entre aspas cabe tudo, até as próprias aspas, se tiverem uma barra a mais. */
+    /** Entre aspas cabe tudo, até as próprias aspas, se tiverem uma barra a mais. Barras aos pares são letras. */
     private static String entreAspas(Random acaso, String aspas) {
         StringBuilder valor = new StringBuilder(letras(acaso));
-        String escapada = aspas.length() == 2 ? "\\\\\\\"" : "\\" + aspas;
         for (int i = acaso.nextInt(6); i > 0; i--) {
             valor.append(um(acaso, List.of(
-                            " ", ";", " && ", "; ", "|", ",", "]", "[", "{", "}", "=", ": ", "\n", "&x=", escapada, "#", "/")))
+                            " ", ";", " && ", "; ", "|", ",", "]", "[", "{", "}", "=", ": ", "\n", "\\" + aspas, "#", "/", "\\\\")))
                     .append(letras(acaso));
         }
-        return valor.toString();
+        return valor.append(um(acaso, List.of("", "", "", "\\\\", "!", "="))).toString();
+    }
+
+    private static String deEndereco(Random acaso) {
+        StringBuilder senha = new StringBuilder(um(acaso, List.of("", "", "/", "?", "#", "123/", "@", ":", "%2F")));
+        for (int i = 1 + acaso.nextInt(4); i > 0; i--) {
+            senha.append(letras(acaso)).append(um(acaso, List.of("", "/", "?", "@", ":", "!", ";", "&", "=", ",", "$", "'k", "%40")));
+        }
+        return senha.toString();
+    }
+
+    private static String lista(Random acaso) {
+        if (acaso.nextInt(4) == 0) {
+            return um(acaso, List.of("(\"@ )@\" \"@\")", "('@', @)", "{\"@ }\", \"@\"}", "(@ @)")).replace("@", letras(acaso));
+        }
+        StringBuilder lista = new StringBuilder("[");
+        for (int i = 1 + acaso.nextInt(acaso.nextInt(50) == 0 ? 500 : 4); i > 0; i--) {
+            String aspas = um(acaso, List.of("\"", "'"));
+            lista.append(um(acaso, List.of("null", "true", "123", "-1.5", letras(acaso), "[]", "[1, \"a]\"]", "{\"a\": \"]\"}",
+                            aspas + entreAspas(acaso, aspas) + aspas)))
+                    .append(i > 1 ? um(acaso, List.of(",", ", ", ",\n  ")) : "");
+        }
+        return lista.append(um(acaso, List.of("]", "\n]", " ]"))).toString();
     }
 
     private static String letras(Random acaso) {
