@@ -142,4 +142,17 @@ class ProjetoDaSessaoTests extends TesteDoDiario {
 
         assertThat(projetosNaPagina()).containsExactly("api 1 ação");
     }
+
+    @Test
+    void linhaSemCampoIsSidechainContaComoPrincipalEVenceSubagente() throws Exception {
+        escreve("s1/subagents/agent-1.jsonl",
+                acoesDeSubagente("s1", LOJA + "/web", "2026-12-23T13:00:00.000Z", "toolu_1"));
+        escreve("s1.jsonl", """
+                {"type":"user","uuid":"u1","sessionId":"s1","cwd":"%s","timestamp":"2026-12-23T18:00:00.000Z",\
+                "message":{"role":"user","content":"oi"}}""".formatted(LOJA));
+
+        rodada.executa();
+
+        assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
+    }
 }

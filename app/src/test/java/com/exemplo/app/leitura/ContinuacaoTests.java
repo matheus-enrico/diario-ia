@@ -33,6 +33,7 @@ class ContinuacaoTests extends TesteDoDiario {
 
         assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
         assertThat(posicaoGuardada()).isEqualTo(Files.size(registro));
+        assertThat(linhasGuardadas()).isEqualTo(3);
     }
 
     @Test
@@ -178,6 +179,10 @@ class ContinuacaoTests extends TesteDoDiario {
 
     private long posicaoGuardada() {
         return banco.sql("SELECT posicao FROM arquivo_lido").query(Long.class).single();
+    }
+
+    private long linhasGuardadas() {
+        return banco.sql("SELECT linhas FROM arquivo_lido").query(Long.class).single();
     }
 
     /** Cada arquivo e cada pasta, com data, permissões e conteúdo. */

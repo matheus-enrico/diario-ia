@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.exemplo.app.TesteDoDiario;
+import com.zaxxer.hikari.HikariDataSource;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,14 @@ class ConexaoDasPaginasTests extends TesteDoDiario {
     @Autowired
     @Qualifier("leitura")
     JdbcClient paginas;
+
+    @Autowired
+    @Qualifier("bancoDeGravacao")
+    HikariDataSource bancoDeGravacao;
+
+    @Autowired
+    @Qualifier("bancoDeLeitura")
+    HikariDataSource bancoDeLeitura;
 
     @Test
     void conexaoDasPaginasNaoGrava() throws Exception {
@@ -29,5 +38,16 @@ class ConexaoDasPaginasTests extends TesteDoDiario {
         }
 
         assertThat(projetosNaPagina()).containsExactly("loja-api 1 ação");
+    }
+
+    @Test
+    void bancosExigemChavesEstrangeirasESeparamUmaGravacaoDeCincoLeituras() {
+        assertThat(banco.sql("PRAGMA foreign_keys").query(Integer.class).single()).isEqualTo(1);
+        assertThat(paginas.sql("PRAGMA foreign_keys").query(Integer.class).single()).isEqualTo(1);
+        assertThatThrownBy(() -> banco.sql(
+                "INSERT INTO acao (codigo, sessao, instante) VALUES ('a1', 999999, 0)").update())
+                .hasStackTraceContaining("FOREIGN KEY");
+        assertThat(bancoDeGravacao.getMaximumPoolSize()).isEqualTo(1);
+        assertThat(bancoDeLeitura.getMaximumPoolSize()).isEqualTo(5);
     }
 }
