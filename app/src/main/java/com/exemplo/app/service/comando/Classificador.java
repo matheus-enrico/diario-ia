@@ -21,9 +21,9 @@ public final class Classificador {
         Set<Tipo> tipos = EnumSet.noneOf(Tipo.class);
         List<Faixa> sites = new ArrayList<>();
         boolean saidaEscondida = false;
-        List<Comando> comandos = separador.comandos();
+        List<List<Palavra>> comandos = separador.comandos();
         for (int i = 0; i < comandos.size(); i++) {
-            List<Palavra> palavras = Prefixos.tira(comandos.get(i).palavras());
+            List<Palavra> palavras = Prefixos.tira(comandos.get(i));
             if (!palavras.isEmpty() && !palavras.getFirst().entreAspas()) {
                 String programa = Prefixos.programa(palavras.getFirst());
                 List<Palavra> argumentos = palavras.subList(1, palavras.size());

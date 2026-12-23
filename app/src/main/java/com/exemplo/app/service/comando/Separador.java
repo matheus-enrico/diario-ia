@@ -9,17 +9,14 @@ import java.util.List;
  */
 final class Separador {
 
-    private static final int NENHUMA = -1;
+    private static final String BRANCOS = " \t\r";
+    private static final String SEPARADORES = "\n;|&)";
 
     private final String texto;
     private final Heredocs heredocs;
-    private final List<Comando> comandos = new ArrayList<>();
-    private List<Palavra> palavras = new ArrayList<>();
+    private final Montagem montagem;
+    private final List<List<Palavra>> comandos = new ArrayList<>();
     private int i;
-    private int comeco = NENHUMA;
-    private boolean entreAspas;
-    /** A próxima palavra é para onde vai a saída, ou de onde vem a entrada. */
-    private boolean redireciona;
     /** Quantos comandos, do começo, têm o código de saída escondido pelo que veio depois. */
     private int escondidos;
     /** Os que terminaram em ";" ou quebra de linha: só ficam escondidos se vier outro comando. */
@@ -28,6 +25,7 @@ final class Separador {
     private Separador(String texto) {
         this.texto = texto;
         this.heredocs = new Heredocs(texto);
+        this.montagem = new Montagem(texto);
     }
 
     static Separador de(String texto) {
@@ -39,7 +37,8 @@ final class Separador {
         return separador;
     }
 
-    List<Comando> comandos() {
+    /** As palavras de cada comando, sem os redirecionamentos. */
+    List<List<Palavra>> comandos() {
         return comandos;
     }
 
@@ -49,110 +48,95 @@ final class Separador {
     }
 
     private void passo(char letra) {
-        switch (letra) {
-            case ' ', '\t', '\r', ')' -> branco(letra);
-            case '\\' -> barra();
-            case '\'', '"', '`', '$', '(' -> grupo(letra);
-            case '#' -> i = comeco == NENHUMA ? Grupo.comentario(texto, i) : i + 1;
-            case '<', '>' -> redirecionamento(letra);
-            case '\n', ';', '|', '&' -> separa(letra);
-            default -> letra(1);
-        }
-    }
-
-    private void branco(char letra) {
-        if (letra == ')') {
-            fechaComando();
+        if (BRANCOS.indexOf(letra) >= 0) {
+            montagem.fechaPalavra(i++);
+        } else if (SEPARADORES.indexOf(letra) >= 0) {
+            separa(letra);
+        } else if (letra == '<' || letra == '>') {
+            redirecionamento();
+        } else if (letra == '\\') {
+            barra();
+        } else if (letra == '#' && !montagem.noMeioDePalavra()) {
+            i = Grupo.comentario(texto, i);
         } else {
-            fechaPalavra();
+            comum(letra);
         }
-        i++;
-    }
-
-    private void letra(int tamanho) {
-        comeco = comeco == NENHUMA ? i : comeco;
-        i += tamanho;
     }
 
     private void barra() {
         if (texto.startsWith("\n", i + 1) || texto.startsWith("\r\n", i + 1)) {
-            fechaPalavra();
+            montagem.fechaPalavra(i);
             i = texto.indexOf('\n', i) + 1;
         } else {
-            letra(2);
+            montagem.letra(i);
+            i += 2;
         }
     }
 
-    private void grupo(char letra) {
-        boolean cifrao = letra == '$';
-        if (cifrao && (i + 1 == texto.length() || "('\"".indexOf(texto.charAt(i + 1)) < 0)) {
-            letra(1);
-        } else if (letra == '(' && comeco == NENHUMA && palavras.isEmpty() && !texto.startsWith("((", i)) {
+    private void comum(char letra) {
+        if (letra == '(' && montagem.vazia() && !texto.startsWith("((", i)) {
             // Um parêntese no lugar do comando só junta comandos: o que está dentro também roda.
             i++;
+        } else if ("'\"`(".indexOf(letra) >= 0) {
+            grupo(i);
+        } else if (letra == '$' && i + 1 < texto.length() && "('\"".indexOf(texto.charAt(i + 1)) >= 0) {
+            grupo(i + 1);
         } else {
-            letra(cifrao ? 1 : 0);
-            entreAspas = true;
-            i = Grupo.fim(texto, i, heredocs);
+            montagem.letra(i++);
         }
     }
 
-    private void redirecionamento(char sinal) {
-        // O número colado no sinal, como em "2>", diz qual saída, e não é uma palavra.
-        if (comeco != NENHUMA && texto.substring(comeco, i).chars().allMatch(Character::isDigit)) {
-            comeco = NENHUMA;
-        }
+    private void grupo(int abertura) {
+        montagem.aspas(i);
+        i = Grupo.fim(texto, abertura, heredocs);
+    }
+
+    private void redirecionamento() {
+        montagem.descartaNumero(i);
         if (texto.startsWith("(", i + 1)) {
-            letra(1);
-            entreAspas = true;
-            i = Grupo.fim(texto, i, heredocs);
+            grupo(i + 1);
             return;
         }
-        fechaPalavra();
-        if (sinal == '<' && texto.startsWith("<<", i) && !texto.startsWith("<<<", i)) {
+        montagem.fechaPalavra(i);
+        if (texto.startsWith("<<", i) && !texto.startsWith("<<<", i)) {
             i = heredocs.anota(i + 2);
             return;
         }
         do {
             i++;
         } while (i < texto.length() && "<>&|".indexOf(texto.charAt(i)) >= 0);
-        redireciona = true;
+        montagem.redireciona();
     }
 
     private void separa(char letra) {
-        if (letra == '&' && texto.startsWith(">", i + 1)) {
-            fechaPalavra();
-            i++;
+        if (texto.startsWith("&>", i)) {
+            montagem.fechaPalavra(i++);
             return;
         }
         fechaComando();
-        boolean dobrado = texto.startsWith(letra == '|' && texto.startsWith("&", i + 1) ? "&" : String.valueOf(letra), i + 1);
-        if (letra == ';' || letra == '\n') {
-            terminados = comandos.size();
-        } else if (letra == '|' || !dobrado) {
-            escondidos = comandos.size();
+        switch (letra) {
+            case '\n' -> {
+                terminados = comandos.size();
+                i = heredocs.pula(i + 1);
+            }
+            case ';' -> {
+                terminados = comandos.size();
+                i++;
+            }
+            case ')' -> i++;
+            default -> {
+                boolean ambos = texto.startsWith("&&", i);
+                escondidos = ambos ? escondidos : comandos.size();
+                i += ambos || texto.startsWith("||", i) || texto.startsWith("|&", i) ? 2 : 1;
+            }
         }
-        i += dobrado && letra != '\n' ? 2 : 1;
-        i = letra == '\n' ? heredocs.pula(i) : i;
-    }
-
-    private void fechaPalavra() {
-        if (comeco != NENHUMA && redireciona) {
-            redireciona = false;
-        } else if (comeco != NENHUMA) {
-            palavras.add(new Palavra(comeco, texto.substring(comeco, Math.min(i, texto.length())), entreAspas));
-        }
-        comeco = NENHUMA;
-        entreAspas = false;
     }
 
     private void fechaComando() {
-        fechaPalavra();
-        redireciona = false;
+        List<Palavra> palavras = montagem.fechaComando(i);
         if (!palavras.isEmpty()) {
             escondidos = Math.max(escondidos, terminados);
-            comandos.add(new Comando(palavras));
-            palavras = new ArrayList<>();
+            comandos.add(palavras);
         }
     }
 }

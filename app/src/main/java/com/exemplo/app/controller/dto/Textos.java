@@ -30,15 +30,11 @@ final class Textos {
 
     static String tipo(Tipo tipo) {
         return switch (tipo) {
-            case CRIOU -> "criou";
-            case ESCREVEU, ALTEROU -> "alterou";
-            case LEU -> "leu";
+            case ESCREVEU -> "alterou";
             case TESTOU -> "rodou testes";
-            case APAGOU -> "apagou";
-            case INSTALOU -> "instalou";
-            case COMPILOU -> "compilou";
             case ACESSOU_SITE -> "acessou site";
             case OUTRO -> "outro comando";
+            default -> tipo.name().toLowerCase(Locale.ROOT);
         };
     }
 

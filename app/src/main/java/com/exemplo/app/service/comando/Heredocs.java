@@ -6,6 +6,9 @@ import java.util.Queue;
 /** Os textos que começam na linha de baixo de um {@code <<FIM}. São conteúdo, e nunca comando. */
 final class Heredocs {
 
+    private static final String BRANCOS = " \t";
+    private static final String DEPOIS_DA_MARCA = " \t\r\n;|&<>()";
+
     private final String texto;
     private final Queue<Marca> esperados = new ArrayDeque<>();
 
@@ -18,30 +21,33 @@ final class Heredocs {
 
     /** Lê a marca de fim, depois do {@code <<}, e devolve a posição seguinte. */
     int anota(int depoisDoSinal) {
-        int i = depoisDoSinal;
-        boolean comTabs = texto.startsWith("-", i);
-        i += comTabs ? 1 : 0;
-        while (i < texto.length() && (texto.charAt(i) == ' ' || texto.charAt(i) == '\t')) {
-            i++;
+        boolean comTabs = texto.startsWith("-", depoisDoSinal);
+        int inicio = depoisDoSinal + (comTabs ? 1 : 0);
+        while (inicio < texto.length() && BRANCOS.indexOf(texto.charAt(inicio)) >= 0) {
+            inicio++;
         }
-        int inicio = i;
+        int i = inicio;
         StringBuilder fim = new StringBuilder();
-        while (i < texto.length() && " \t\r\n;|&<>()".indexOf(texto.charAt(i)) < 0) {
-            char letra = texto.charAt(i);
-            if (letra == '\'' || letra == '"') {
-                int fecha = texto.indexOf(letra, i + 1);
-                fecha = fecha < 0 ? texto.length() : fecha;
-                fim.append(texto, i + 1, fecha);
-                i = fecha;
-            } else if (letra != '\\') {
-                fim.append(letra);
-            }
-            i++;
+        while (i < texto.length() && DEPOIS_DA_MARCA.indexOf(texto.charAt(i)) < 0) {
+            i = pedacoDaMarca(i, fim);
         }
         if (i > inicio) {
             esperados.add(new Marca(fim.toString(), comTabs));
         }
-        return Math.min(i, texto.length());
+        return i;
+    }
+
+    /** As aspas e as barras da marca não fazem parte dela. */
+    private int pedacoDaMarca(int i, StringBuilder fim) {
+        char letra = texto.charAt(i);
+        if (letra == '\'' || letra == '"') {
+            int fecha = texto.indexOf(letra, i + 1);
+            fecha = fecha < 0 ? texto.length() : fecha;
+            fim.append(texto, i + 1, fecha);
+            return Math.min(fecha + 1, texto.length());
+        }
+        fim.append(letra == '\\' ? "" : letra);
+        return i + 1;
     }
 
     /** No começo de uma linha, pula os textos anotados na de cima. Sem a marca de fim, vão até o fim. */

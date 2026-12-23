@@ -90,14 +90,16 @@ final class Grupo {
             case '\'' -> i = fimDasSimples(texto, i, i > 0 && texto.charAt(i - 1) == '$');
             case '\n' -> i = heredocs.pula(i + 1);
             case '#' -> i = comentario(texto, i);
-            case '<' -> {
-                if (texto.startsWith("<<<", i)) {
-                    i += 3;
-                } else {
-                    i = texto.startsWith("<<", i) ? heredocs.anota(i + 2) : i + 1;
-                }
-            }
+            case '<' -> menor();
             default -> i++;
+        }
+    }
+
+    private void menor() {
+        if (texto.startsWith("<<<", i)) {
+            i += 3;
+        } else {
+            i = texto.startsWith("<<", i) ? heredocs.anota(i + 2) : i + 1;
         }
     }
 
