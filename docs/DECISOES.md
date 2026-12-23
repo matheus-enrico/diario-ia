@@ -60,6 +60,12 @@ Combinação difícil escondida por inteiro não é erro. Segredo à vista, text
 
 Continua valendo o limite do SPEC (4.9): a troca reconhece formas conhecidas e não garante tudo. Valor montado por variável, por pedaços colados (`"a"'b'\c`) ou por outro programa pode sobrar em parte.
 
+Escolhas dentro da regra:
+- Seguem a letra da seção 4.3 e perdem o valor, mesmo sem segredo: `max_tokens: 4096`, `token == null` e `http://localhost:5173/@vite/client`.
+- Um `[` de teste do terminal conta como lista: `[ "$PWD" = /x ] && PWD=x` some inteiro.
+- Ler a pasta atual, com `$PWD` ou `$(pwd)`, não é dar nome a uma senha: `docker run -v "$(pwd)":/app` fica igual.
+- `Authorization` só é garantido com `Bearer` e `Basic`, como o SPEC pede. Em outros esquemas pode sumir só a primeira palavra.
+
 ### O esquema inicial do banco muda no próprio `001.sql` até a primeira entrega (#7)
 Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquema inicial. Escolha: mudar o inicial. Motivo: nenhuma versão foi entregue, então não há banco de ninguém para converter. Depois da entrega, toda mudança tem de migrar. Fácil de desfazer: sim.
 
