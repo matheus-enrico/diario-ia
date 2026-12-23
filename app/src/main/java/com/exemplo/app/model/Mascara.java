@@ -14,10 +14,14 @@ final class Mascara {
 
     private static final int CHAVE_CURTA = 20;
 
-    /** Em "\neyJ", o "n" é da quebra de linha escrita com letras. */
-    private static final String SOZINHO = "(?:(?<![A-Za-z0-9])|(?<=\\\\[nrt]))";
+    /**
+     * Onde uma palavra começa. Em "\neyJ", "%3DeyJ" e "[1meyJ", a letra de antes é de um código escrito com letras, e em
+     * "-peyJ", de uma opção.
+     */
+    private static final String SOZINHO = "(?:(?<![A-Za-z0-9])|(?<=\\\\[nrt]|%[0-9A-Fa-f]{2}|\\\\x[0-9A-Fa-f]{2}|\\\\u[0-9A-Fa-f]{4}"
+            + "|\\[[0-9;]{1,9}m|(?<![\\w-])-[A-Za-z]))";
     // Em cada padrão, a primeira letra vem antes, sozinha, porque recusa quase todo o texto de uma vez.
-    private static final Pattern CHAVE_CONHECIDA = Pattern.compile("(?=[gxA])(?:gh[oprsu]_[A-Za-z0-9_]++|github_pat_\\w++"
+    private static final Pattern CHAVE_CONHECIDA = Pattern.compile("(?=[gxA])" + SOZINHO + "(?:gh[oprsu]_[A-Za-z0-9_]++|github_pat_\\w++"
             + "|glpat-[\\w-]++|xox[bp]-[\\w-]++|AKIA[0-9A-Z]{4,}+|AIza[\\w-]{4,}+)");
     private static final List<String> COMECOS_DE_CHAVE = List.of("gh", "github_pat_", "glpat-", "xox", "AKIA", "AIza", "sk-", "npm_");
     private static final Pattern TALVEZ_CHAVE = Pattern.compile(
@@ -38,7 +42,7 @@ final class Mascara {
         Mascara mascara = new Mascara(texto);
         new Nomes(texto, caminho).marca(mascara.marcas);
         // Procurar um texto fixo é muito mais rápido do que tentar um padrão em cada letra, e quase nenhum texto tem estes.
-        if (texto.contains(":/") && texto.contains("@")) {
+        if (texto.contains("@") && (texto.contains(":/") || texto.contains(":\\"))) {
             new SenhasEmEnderecos(texto).marca(mascara.marcas);
         }
         if (texto.contains("-")) {

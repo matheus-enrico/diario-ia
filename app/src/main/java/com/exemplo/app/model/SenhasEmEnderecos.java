@@ -9,8 +9,11 @@ import java.util.regex.Pattern;
  */
 final class SenhasEmEnderecos {
 
-    /** Com uma barra só também: é como o endereço fica quando chega no lugar de um caminho de arquivo. */
-    private static final Pattern PESSOA = Pattern.compile(":/{1,2}+[^\\s/:?#\"'`<>]*+:");
+    /**
+     * Com uma barra só também: é como o endereço fica quando chega no lugar de um caminho de arquivo. Em JSON, cada uma pode vir
+     * escapada.
+     */
+    private static final Pattern PESSOA = Pattern.compile(":(?:\\\\*+/){1,2}+[^\\s/:?#\"'`<>]*+:");
 
     private final String texto;
     private final Aspas aspas;

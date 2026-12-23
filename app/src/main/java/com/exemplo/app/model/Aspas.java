@@ -88,15 +88,20 @@ final class Aspas {
         return abriu >= 0 && (letra == dentro || letra == texto.charAt(abriu) && !escapa(aspas - 1, abriu));
     }
 
-    /** Onde fecham as que abriram ali, ou {@link #NENHUMA}. Lembra a última resposta: há textos com muitos nomes entre as mesmas aspas. */
+    /** Onde fecham as que abriram ali, ou {@link #NENHUMA}. Lê até lá: só serve a quem depois segue dali, sem voltar. */
     int fechamento(int abertas) {
-        if (procurada != abertas) {
-            procurada = abertas;
-            int i = abertas + 1;
-            while (i < texto.length() && !acaba(i, abertas)) {
-                i += texto.startsWith(ESCAPADA, i) ? ESCAPADA.length() : escapa(i, abertas) ? 2 : 1;
-            }
-            fechamento = i < texto.length() ? i : NENHUMA;
+        int i = abertas + 1;
+        while (i < texto.length() && !acaba(i, abertas)) {
+            i += texto.startsWith(ESCAPADA, i) ? ESCAPADA.length() : escapa(i, abertas) ? 2 : 1;
+        }
+        return i < texto.length() ? i : NENHUMA;
+    }
+
+    /** Onde fecham as de fora. Procura uma vez para cada uma que abre, por mais nomes que haja dentro dela. */
+    int fechamentoDasDeFora() {
+        if (procurada != abriu) {
+            procurada = abriu;
+            fechamento = fechamento(abriu);
         }
         return fechamento;
     }

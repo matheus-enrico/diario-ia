@@ -73,6 +73,16 @@ class MascaraTests {
         assertThat(esconde("veja " + jwt + ".")).isEqualTo("veja " + O + ".");
     }
 
+    /** No exemplo, K é uma chave de cada prefixo ou um JWT. O que vem colado antes não é letra da chave. */
+    @ParameterizedTest
+    @ValueSource(strings = {"curl \"https://x.exemplo/?volta=y%3Fid%3DK\"", "curl \"https://x.exemplo/?cab=Bearer%20K\"", "ferramenta -pK loja",
+            "echo 'a\\u003dK'", "echo 'a\\x3dK'", "echo '\\033[1mK'"})
+    void chaveDepoisDeCodigoOuDeOpcaoCurtaEEscondida(String forma) {
+        for (String comeco : new String[] {"sk" + "-", "np" + "m_", "gh" + "p_", "gl" + "pat-", "AK" + "IA", "ey" + "J1.ey" + "J2."}) {
+            assertThat(esconde(forma.replace("K", comeco + "INVENTADO7X9"))).isEqualTo(forma.replace("K", O));
+        }
+    }
+
     @Test
     void escondeBlocoDeChavePrivadaMesmoSemOFechamento() {
         String tracos = "-".repeat(5);
@@ -100,10 +110,37 @@ class MascaraTests {
             "\"token\"=\nmvn test", "token.txt:12-14", "npm_config_strict_ssl=false",
             "curl x && sudo docker run -u 1000:1000 imagem", "keyJson.a.b",
             "src/Token.java:[12,5] erro", "src/token.test.ts:12:5: erro", "curl x -u",
-            "docker run -v $(pwd):/app imagem", "docker run -v \"$(pwd):/app\" imagem", "docker run -v \"$(pwd)\":/app imagem"})
+            "docker run -v $(pwd):/app imagem", "docker run -v \"$(pwd):/app\" imagem", "docker run -v \"$(pwd)\":/app imagem",
+            "docker run -v \"$(pwd)/a\":/app imagem", "docker run -v `pwd`:/app imagem", "docker run -v \"`pwd`\":/app imagem",
+            "docker run -v $PWD:/app imagem", "docker run -v \"$PWD:/app\" imagem", "docker run -v \"$PWD\":/app imagem",
+            "docker run -v \"${PWD}\":/app imagem", "docker run -v $PWD:$PWD imagem", "docker run -v \"$(cd a && pwd)\":/app imagem",
+            "pytest tests/test_highs_and_lows.py", "python daily_highs_chart.py", "cat laughs_count.txt", "a cask-1234567",
+            "**Senha:**", "**Token:** ", "psql --no-password loja", "adduser --disabled-password ana"})
     void textoComumNaoMuda(String texto) {
         assertThat(esconde(texto)).isEqualTo(texto);
         assertThat(esconde("token: abc123 e segue a frase")).isEqualTo("token: [OCULTO] e segue a frase");
+    }
+
+    @Test
+    void prefixoDeChaveNoMeioDoNomeDeUmArquivoNaoMuda() {
+        String caminho = "/home/ana/loja/daily_highs_chart.py";
+
+        assertThat(TextoSeguro.deCaminho(new TextoCru(caminho)).valor()).isEqualTo(caminho);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pwd=V", "pwd: V", "PWD=V", "DB_PWD=V", "$pwd = V", "$DB_PWD: V", "`pwd`: V", "$(mysql --pwd V)"})
+    void pwdQueNaoEAPastaAtualEscondeOValor(String forma) {
+        assertThat(esconde(forma.replace("V", "zeca"))).isEqualTo(forma.replace("V", O));
+    }
+
+    /** Negrito, itálico e código do Markdown em volta do nome, com o sinal dentro ou fora. */
+    @ParameterizedTest
+    @ValueSource(strings = {"**Senha:** V", "**Senha**: V", "*Senha:* V", "*Senha*: V", "__Senha:__ V", "__Senha__: V", "_Senha:_ V",
+            "_Senha_: V", "`Senha:` V", "`Senha`: V", "**`Senha`**: V", "**`Senha:`** V", "**Sua senha:** V", "**Authorization:** Bearer V",
+            "o banco: **Senha:** V e segue"})
+    void nomeComMarcacaoDeMarkdownEscondeSoOValor(String forma) {
+        assertThat(esconde(forma.replace("V", "zeca"))).isEqualTo(forma.replace("V", O));
     }
 
     @Test
@@ -172,7 +209,9 @@ class MascaraTests {
             "password=ab&xy; ls", "password=ab;xy && ls", "password=ab&xy && ls", "password=ab;xy ls", "password=ab|xy | sh -x",
             "senha: abc;rm -rf x", "password=\"abc\"-resto ls", "password={!@%abc} ls", "password={\"abc ls", "password=[abc ls",
             "password='a'\\''b c' ls", "password={abc123}", "password={abc", "'https://ana:abc\"d@servidor' ls",
-            "\"postgresql://ana:abc'd@servidor/loja\" ls"})
+            "\"postgresql://ana:abc'd@servidor/loja\" ls", "<a>curl -u ana:abc</a>",
+            "basic x; curl -H 'Authorization: Bearer ab\"cd' y", "token authorization: ab;cd", "bearer authorization: \"abc",
+            "Token novo\nAuthorization: Bearer ab,cd"})
     void semCertezaDeOndeOSegredoTerminaSomeOTextoInteiro(String cru) {
         assertThat(esconde(cru)).isEqualTo(O);
     }
@@ -235,7 +274,8 @@ class MascaraTests {
             "{\"a\":\"http://localhost:8080/@x/y\",\"b\":\"c@d\"} # {\"a\":\"http://localhost:[OCULTO]@x/y\",\"b\":\"c@d\"}",
             "http://a.exemplo:3000/@x/y@1.2.3 # http://a.exemplo:[OCULTO]@1.2.3",
             "https://servidor:8080/a@b # https://servidor:[OCULTO]@b",
-            "https://ana@a.exemplo:abc@servidor/x # https://ana@a.exemplo:[OCULTO]@servidor/x"})
+            "https://ana@a.exemplo:abc@servidor/x # https://ana@a.exemplo:[OCULTO]@servidor/x",
+            "{\"u\":\"https:\\/\\/ana:abc@servidor\"} # {\"u\":\"https:\\/\\/ana:[OCULTO]@servidor\"}"})
     void senhaDeEnderecoVaiAteAUltimaArroba(String cru, String esperado) {
         assertThat(esconde(cru)).isEqualTo(esperado);
     }

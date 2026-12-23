@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 final class Marcas {
 
     static final String OCULTO = "[OCULTO]";
-    private static final Pattern PALAVRA = Pattern.compile("(?:\\\\[nr])*+([^\\s\\\\]++)|\\\\");
+    /** Uma palavra, ou uma barra com a quebra de linha que ela escreve: aceita as duas, e assim nunca recomeça. */
+    private static final Pattern PALAVRA = Pattern.compile("\\\\[nr]?+|([^\\s\\\\]++)");
     private static final Pattern PEDACO = Pattern.compile("[^\\s\"'`,:{}\\\\]{8,}+");
     private static final int COMPRIDO = 8;
     private static final int MAIS_VALORES = 100;

@@ -123,6 +123,19 @@ class SegredosTests extends TesteDoDiario {
         assertThat(paginas()).noneMatch(pagina -> pagina.contains(segredo));
     }
 
+    @Test
+    void comandoComecadoPorEsquemaESegredoSemFimNaoImpedeALeituraDoArquivo() throws Exception {
+        escreve("s1.jsonl",
+                uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", "echo antes"),
+                uso("s1", LOJA, HORA, "toolu_2", "Bash", "command", "token authorization: ab;cd"),
+                uso("s1", LOJA, HORA, "toolu_3", "Bash", "command", "echo depois"));
+
+        rodada.executa();
+
+        assertThat(banco.sql("SELECT detalhe FROM acao ORDER BY codigo").query(String.class).list())
+                .containsExactly("echo antes", "[OCULTO]", "echo depois");
+    }
+
     /** Há chaves que só se reconhecem pelas maiúsculas, e o servidor é guardado em minúsculas. */
     @Test
     void chaveNoNomeDoServidorNaoChegaAoBanco() throws Exception {

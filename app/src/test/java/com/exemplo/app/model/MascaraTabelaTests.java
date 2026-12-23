@@ -24,7 +24,8 @@ class MascaraTabelaTests {
 
     private static final List<String> SIMPLES = List.of("N=§", "N: §", "N:§", "--N=§", "--N §", "N=¤§¤", "N: ¤§¤", "--N=¤§¤", "--N ¤§¤",
             "¤--N¤ ¤§¤", "¤--N=§¤", "{¤N¤: ¤§¤}", "{¤N¤:¤§¤,¤x¤:1}", "{¤N¤:\n  ¤§¤}", "{¤N:prod¤: ¤§¤}", "{¤N do banco¤: ¤§¤}",
-            "cfg[¤N¤] = ¤§¤", "echo ¤N=§¤", "echo ¤a N: §¤", "docker run -e ¤N=§¤ x", "curl -H ¤N: §¤ x");
+            "cfg[¤N¤] = ¤§¤", "echo ¤N=§¤", "echo ¤a N: §¤", "docker run -e ¤N=§¤ x", "curl -H ¤N: §¤ x", "**N:** §", "**N**: §",
+            "_N_: §");
     private static final List<String> SIMPLES_SEM_NOME = List.of("curl -" + "u ana:§", "curl --user ana:§ x", "curl -sS" + "u ana:§ x",
             "curl -" + "u ¤ana:§¤ x", "curl ¤-" + "u¤ ¤ana:§¤ x", "curl --user=¤ana:§¤ x", "Authorization: Bearer §",
             "Authorization: Basic §", "¤Authorization¤: Bearer §", "Authorization: ¤Bearer §¤", "curl -H ¤Authorization: Bearer §¤ x", "{¤Authorization¤: ¤Bearer §¤}",

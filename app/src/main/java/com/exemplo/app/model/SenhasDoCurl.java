@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 final class SenhasDoCurl {
 
     /** O docker também tem "-u", sem segredo: "docker run -u 1000:1000". Só conta onde um comando pode começar. */
-    private static final Pattern CURL = Pattern.compile("(?:(?<![^\\s;&|(/\\\\\"'`,\\[{])|(?<=\\\\[nrt]))"
+    private static final Pattern CURL = Pattern.compile("(?:(?<![^\\s;&|(/\\\\\"'`,\\[{>])|(?<=\\\\[nrt]))"
             + "(?:(?<curl>(?i:curl(?:\\.exe)?)(?![\\w.-]))|(?<opcao>-[a-tv-zA-TV-Z0-9#]*+[uU]|--(?:proxy-)?+user(?![\\w-])))"
             + "|[;&|(\\n][ \\t]*+(?:(?:sudo|time|exec|env|then|do|else)[ \\t]++)?+(?<outro>docker|podman)(?=\\s)");
     private static final Pattern PESSOA_E_GRUPO = Pattern.compile("\\\\*+[\"']?+(?:\\d++|\\$\\(id -u\\)|\\$\\w++):(?:\\d++|\\$\\(id -g\\)|\\$\\w++)"

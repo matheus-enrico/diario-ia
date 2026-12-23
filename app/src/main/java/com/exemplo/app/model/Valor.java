@@ -65,6 +65,7 @@ final class Valor {
         return solto.lookingAt() ? semPonto(inicio, solto.end("valor")) : Faixa.TUDO;
     }
 
+    /** Nenhuma parte é lida duas vezes: a busca pelo próximo nome segue depois do fechamento, ou acaba no TUDO. */
     private Faixa comAspas(int abre) {
         int fecha = aspas.fechamento(abre);
         if (!acabaEm(abre, fecha)) {
@@ -89,7 +90,7 @@ final class Valor {
 
     /** O nome e o valor estão entre as mesmas aspas. Com um espaço depois, só não há dúvida se elas guardam um valor só. */
     private Faixa entreAspas(int palavra, int inicio) {
-        int fecha = aspas.fechamento(aspas.abriu());
+        int fecha = aspas.fechamentoDasDeFora();
         int limite = fecha < 0 ? texto.length() : fecha;
         Matcher solto = SOLTO.matcher(texto).region(inicio, limite);
         if (comeca(NADA, inicio, limite)) {

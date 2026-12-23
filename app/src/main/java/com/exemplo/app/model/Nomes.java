@@ -15,12 +15,19 @@ final class Nomes {
             + "|go|rs|php|cs|c|h|cc|cpp|hpp|swift|dart|html|css|scss|json|yml|yaml|xml|toml|properties|md|txt|sql|sh|log|csv)):"
             + "\\[?+\\d{1,6}+(?![\\p{L}\\p{N}_])");
     /**
-     * O que ainda é do nome, em {@code cfg["token"][0]}, {@code senha[prod].novo}, {@code "Senha do banco"} e
-     * {@code "token:prod"}, e o sinal. "Token::renova" é código, mas com número pode ser uma senha que começa com dois-pontos.
+     * O que ainda é do nome, em {@code cfg["token"][0]}, {@code senha[prod].novo}, {@code "Senha do banco"},
+     * {@code "token:prod"} e {@code **Senha**}, e o sinal. "Token::renova" é código, mas com número pode ser uma senha que começa
+     * com dois-pontos.
      */
-    private static final Pattern SINAL = Pattern.compile("(?:%5[Dd]|\\[[^\\[\\]\\n]{0,60}+]|\\.[\\p{L}\\p{N}_.-]*+|[]\"'`\\\\]){0,200}+"
+    private static final Pattern SINAL = Pattern.compile("(?:%5[Dd]|\\[[^\\[\\]\\n]{0,60}+]|\\.[\\p{L}\\p{N}_.-]*+|[]\"'`\\\\*]){0,200}+"
             + "(?:(?:[^\"'`\\\\\\n:=]{1,60}+|:[\\p{L}:._-]{1,60}+)(?=(?:\\\\*+[\"'`]){1,200}+\\s{0,20}+(?::|=>))(?:\\\\*+[\"'`]){1,200}+)?+"
             + "[ \\t]*+(?:[?+]?+=++|:(?!:)=*+|:(?=:[^\\s\\d]{0,40}+\\d))>?+");
+    /** Em Markdown, {@code **Senha:** x}: o que fecha o negrito vem depois do sinal. */
+    private static final Pattern MARCACAO = Pattern.compile("[*_`]{1,5}+(?=\\s|\\z)");
+    /** A pasta atual, e não uma senha: {@code $(pwd)}, {@code $(cd x && pwd)}, {@code $PWD}, {@code ${PWD}} e {@code `pwd`:/app}. */
+    private static final Pattern PASTA_ATUAL = Pattern.compile("(?<=\\$\\(\\s?|[;&|]\\s{0,3})pwd(?=(?:\\s-[LP])?\\s?\\))"
+            + "|(?<=\\$\\{?(?:OLD)?)pwd(?![\\w.\\[-])(?![\"'}\\s]{0,20}+=)"
+            + "|(?<=`)pwd(?=`(?:/|[\"']?:(?:[\"']?/|`pwd`)))", Pattern.CASE_INSENSITIVE);
     /** Em código, o cabeçalho e o valor podem ser dois textos: {@code ("Authorization", "Bearer x")}. */
     private static final Pattern CREDENCIAL_SEPARADA = Pattern.compile("(?:\\\\*+[\"'`])++\\s*+,\\s*+(?:\\\\*+[\"'`])++"
             + "(?:(?:bearer|basic|token|apikey|negotiate)\\s|(?=[^\"'`\\d]{0,60}+\\d)[^\\s\"'`]{8,}+)", Pattern.CASE_INSENSITIVE);
@@ -31,7 +38,8 @@ final class Nomes {
     private static final Pattern LINHAS = Pattern.compile("\\s*+");
     private static final Pattern ESQUEMA = Pattern.compile("(?:bearer|basic|token|apikey|negotiate)[ \\t]++", Pattern.CASE_INSENSITIVE);
     private static final Pattern OBJETO = Pattern.compile("\\{\\s*+\\\\*+[\"'`][^\"'`\\n]{0,200}+[\"'`]\\s{0,20}+:");
-    private static final Pattern OPCAO_SEM_SEGREDO = Pattern.compile("(?:stdin|file|path|env)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern OPCAO_SEM_SEGREDO = Pattern.compile("^--(?:no|disabled?)-|(?:stdin|file|path|env)$",
+            Pattern.CASE_INSENSITIVE);
 
     private final String texto;
     private final Valor valor;
@@ -48,7 +56,8 @@ final class Nomes {
         Matcher nome = NOME.matcher(texto);
         int i = 0;
         while (i <= texto.length() && nome.find(i)) {
-            Faixa segredo = valor.comeca(LINHA_DE_ARQUIVO, nome.end()) ? Faixa.nada(nome.end()) : segredo(nome);
+            boolean outraCoisa = valor.comeca(LINHA_DE_ARQUIVO, nome.end()) || valor.comeca(PASTA_ATUAL, nome.start());
+            Faixa segredo = outraCoisa ? Faixa.nada(nome.end()) : segredo(nome);
             marcas.marca(segredo);
             i = Math.max(nome.end(), segredo.fim());
         }
@@ -64,7 +73,7 @@ final class Nomes {
         if (sinal < 0) {
             return depoisDaOpcao(palavra, nome.end());
         }
-        int inicio = inicio(sinal);
+        int inicio = inicio(palavra, sinal);
         if (inicio < 0) {
             return Faixa.TUDO;
         }
@@ -84,18 +93,27 @@ final class Nomes {
     }
 
     /** Onde começa o valor, ou -1 se ele ocupa linhas de YAML. Em JSON, pode vir na linha de baixo. */
-    private int inicio(int sinal) {
+    private int inicio(int palavra, int sinal) {
+        int depois = sinal;
         if (valor.letra(sinal - 1) == ':') {
             int embaixo = valor.fim(LINHAS, sinal);
             if (nomeEntreAspas(sinal) && Aspas.aspas(valor.letra(embaixo))) {
                 return embaixo;
             }
             boolean outraLinha = nomeEntreAspas(sinal) && embaixo < texto.length() && embaixo > valor.fim(ESPACOS, sinal);
-            if (outraLinha || valor.comeca(YAML, sinal)) {
+            depois = depoisDaMarcacao(palavra, sinal);
+            if (outraLinha || valor.comeca(YAML, depois)) {
                 return -1;
             }
         }
-        return valor.fim(ESPACOS, sinal);
+        return valor.fim(ESPACOS, depois);
+    }
+
+    /** Uma letra só pode ser outra coisa, como em {@code ls token:* x}: só é marcação se também estiver antes do nome. */
+    private int depoisDaMarcacao(int palavra, int sinal) {
+        int fim = valor.fim(MARCACAO, sinal);
+        boolean abriu = valor.letra(palavra - 1) == valor.letra(sinal) || valor.letra(palavra) == valor.letra(sinal);
+        return abriu || fim > sinal + 1 ? Math.max(sinal, fim) : sinal;
     }
 
     private boolean nomeEntreAspas(int sinal) {
@@ -110,7 +128,8 @@ final class Nomes {
     private Faixa semEsquema(int palavra, int inicio) {
         int solto = valor.fim(ESQUEMA, inicio);
         Faixa segredo = valor.le(palavra, Math.max(inicio, solto));
-        int fim = segredo.vazia() ? -1 : valor.fim(ESQUEMA, segredo.inicio());
+        // O TUDO começa no começo do texto, e não onde está o segredo: ali não há esquema a tirar.
+        int fim = segredo.vazia() || segredo.equals(Faixa.TUDO) ? -1 : valor.fim(ESQUEMA, segredo.inicio());
         return fim < 0 || fim >= segredo.fim() ? segredo : new Faixa(fim, segredo.fim());
     }
 
