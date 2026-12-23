@@ -25,7 +25,12 @@ defaults:
     shell: bash
 
 jobs:
-  testes:
+  # Duas metades ao mesmo tempo, em máquinas separadas: testar os testes levava mais da metade da espera.
+  conferir:
+    strategy:
+      fail-fast: false
+      matrix:
+        metade: [produto, mutacoes]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -108,11 +113,11 @@ jobs:
           { echo "$DESTINO/mise/shims"; echo "$DESTINO/bin"; } >> "$GITHUB_PATH"
 
       - name: Conferir regras, testes e cobertura
-        if: steps.pr.outputs.codigo == 'sim'
+        if: matrix.metade == 'produto' && steps.pr.outputs.codigo == 'sim'
         run: bash "$SCRIPTS/verificar.sh"
 
       - name: Comparar a qualidade com a de antes
-        if: steps.pr.outputs.codigo == 'sim' && github.event_name == 'pull_request'
+        if: matrix.metade == 'produto' && steps.pr.outputs.codigo == 'sim' && github.event_name == 'pull_request'
         env:
           BASE_REF: origin/${{ github.base_ref }}
         run: |
@@ -120,7 +125,7 @@ jobs:
           bash "$SCRIPTS/qualidade.sh"
 
       - name: Usar o produto inteiro
-        if: steps.pr.outputs.codigo == 'sim'
+        if: matrix.metade == 'produto' && steps.pr.outputs.codigo == 'sim'
         env:
           DESEMPENHO_FOLGA: 2
           BASE: ${{ github.base_ref }}
@@ -144,7 +149,7 @@ jobs:
           bash "$SCRIPTS/produto.sh"
 
       - name: Testar os testes
-        if: steps.pr.outputs.codigo == 'sim' && github.event_name == 'pull_request'
+        if: matrix.metade == 'mutacoes' && steps.pr.outputs.codigo == 'sim' && github.event_name == 'pull_request'
         env:
           BASE_REF: origin/${{ github.base_ref }}
         run: |
@@ -152,7 +157,7 @@ jobs:
           bash "$SCRIPTS/mutacoes.sh"
 
       - name: Procurar dependências vulneráveis (OSV-Scanner)
-        if: ${{ !cancelled() && steps.pr.outputs.codigo == 'sim' }}
+        if: ${{ !cancelled() && matrix.metade == 'produto' && steps.pr.outputs.codigo == 'sim' }}
         env:
           VERSAO: 2.7.1
           SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
@@ -190,6 +195,20 @@ jobs:
             if grep -q '^error' "$RUNNER_TEMP/achados.tsv"; then erros=1; fi
           done 3< <(partes)
           exit $erros
+
+  # O nome que as regras do GitHub exigem. Só fica verde se as duas metades ficaram.
+  testes:
+    needs: conferir
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: As duas metades passaram?
+        env:
+          RESULTADO: ${{ needs.conferir.result }}
+        run: |
+          echo "conferir: $RESULTADO"
+          [ "$RESULTADO" = success ]
 
   seguranca:
     runs-on: ubuntu-24.04

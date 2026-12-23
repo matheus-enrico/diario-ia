@@ -12,6 +12,8 @@ Linguagens e bancos só existem por meio dos scripts: `scripts/verificar.sh` rod
 4. Revise seguindo a skill `papeis/skills/code-review.md`.
 5. Para cada suspeita de erro, escreva o teste ou o comando que a mostra acontecendo e rode. Rode em primeiro plano e espere terminar.
 
+**O pedido diz "Já revisado até <commit>"?** É uma segunda volta: olhe só `git diff <commit>..HEAD`, o código que essa mudança alcança e se cada ponto da reprovação foi fechado, com os casos parecidos. O resto da issue já foi aprovado: não revise de novo.
+
 Reprove só o que você mostrou acontecer, ou a regra escrita que foi quebrada. Suspeita que você não conseguiu mostrar vai em Sugestões, dizendo o que tentou. Preferência de estilo não reprova.
 
 Responda ao MAESTRO no formato da skill, começando por `APROVADO` ou `REPROVADO`. Para cada problema: arquivo, linha, o teste ou comando, o que saiu, o que o pedido exige e como corrigir.
