@@ -66,5 +66,6 @@ Dúvida: criar uma migração para as colunas e tabelas novas, ou mudar o esquem
 - Comando desconhecido colado depois de um segredo sem aspas (`SENHA=abc;meu-script x`) é escondido junto: pode ser parte do segredo.
 
 ### Pendências
+- **#7 parada**, depois de 4 voltas ao DEV. O resumo do dia, os detalhes e a navegação não tiveram reprovação na última revisão de REVIEW e SEC; o que reprova é a troca de segredos. Faltam quatro erros, com teste em `SecFalhasTests` e `RevisaoDaMascaraTests`: `pwd` repetido trava a leitura (tempo quadrático em `Nomes.guardaOsDeDentro`); bloco YAML entre aspas numa linha recuada vaza; item de lista com `&` ou `;`, entre aspas, vaza na repetição; e `\"` no meio do valor, dentro de `sh -c "..."`, engole o comando seguinte. O dono precisa decidir como seguir: liberar mais uma volta, só com esses quatro; ou simplificar a troca, para esconder o texto inteiro da ação quando houver nome sensível em combinação difícil. #10, #13, #15, #16 e #19 dependem dela.
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).
