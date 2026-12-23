@@ -4,21 +4,20 @@ import com.exemplo.app.model.Chave;
 import com.exemplo.app.model.Erro;
 import com.exemplo.app.model.LinhaLida;
 import com.exemplo.app.model.PosicaoLida;
+import com.exemplo.app.model.ProblemaDaPasta;
 import com.exemplo.app.model.Trecho;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.FileVisitResult;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -28,38 +27,37 @@ import org.slf4j.LoggerFactory;
 public class PastaDeRegistros {
 
     private static final Logger LOG = LoggerFactory.getLogger(PastaDeRegistros.class);
-    private static final int LINHAS_POR_TRECHO = 500;
-    private static final int BYTES_POR_TRECHO = 4 * 1024 * 1024;
-    private static final int BLOCO = 64 * 1024;
     private static final int COMECO = 4096;
 
     private final Path raiz;
     private final Tradutor tradutor = new Tradutor();
 
     public PastaDeRegistros(Path raiz) {
-        this.raiz = raiz;
+        this.raiz = raiz.toAbsolutePath();
+    }
+
+    /** A pasta procurada, como foi configurada. */
+    public Path caminho() {
+        return raiz;
     }
 
     /** Todos os arquivos .jsonl, do mais antigo para o mais novo. */
-    public List<Registro> registros() throws IOException {
-        List<Registro> achados = new ArrayList<>();
-        Files.walkFileTree(raiz.toRealPath(), new SimpleFileVisitor<>() {
-            @Override
-            public FileVisitResult visitFile(Path arquivo, BasicFileAttributes atributos) {
-                if (atributos.isRegularFile() && arquivo.getFileName().toString().endsWith(".jsonl")) {
-                    achados.add(new Registro(arquivo, atributos.lastModifiedTime()));
-                }
-                return FileVisitResult.CONTINUE;
+    public Achados registros() {
+        try {
+            Path pasta = raiz.toRealPath();
+            if (!atributos(pasta).isDirectory()) {
+                return Achados.nenhum(ProblemaDaPasta.NAO_EXISTE);
             }
-
-            @Override
-            public FileVisitResult visitFileFailed(Path arquivo, IOException erro) {
-                LOG.warn("Não consegui olhar um item da pasta de registros: {}", Erro.resumo(erro));
-                return FileVisitResult.CONTINUE;
-            }
-        });
-        achados.sort(Comparator.comparing(Registro::alteracao).thenComparing(Registro::caminho));
-        return achados;
+            Varredura varredura = new Varredura();
+            Files.walkFileTree(pasta, varredura);
+            return varredura.achados();
+        } catch (AccessDeniedException e) {
+            LOG.debug("Pasta de registros fechada: {}", Erro.resumo(e));
+            return Achados.nenhum(ProblemaDaPasta.SEM_PERMISSAO);
+        } catch (IOException e) {
+            LOG.debug("Pasta de registros não encontrada: {}", Erro.resumo(e));
+            return Achados.nenhum(ProblemaDaPasta.NAO_EXISTE);
+        }
     }
 
     /**
@@ -67,14 +65,27 @@ public class PastaDeRegistros {
      * igual à recebida. Arquivo que encolheu ou cujo começo mudou é lido do início.
      */
     public Trecho le(Registro registro, PosicaoLida anterior) throws IOException {
+        // Antes de abrir: abrir uma fila esperaria para sempre alguém escrever nela.
+        confere(atributos(registro.caminho()).isRegularFile());
         try (FileChannel canal = FileChannel.open(registro.caminho(),
                 Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
+            // NOFOLLOW_LINKS só olha o arquivo: uma pasta do caminho pode ter virado atalho depois de achada.
+            confere(registro.caminho().toRealPath().equals(registro.caminho()));
             PosicaoLida partida = mesmoArquivo(canal, anterior) ? anterior : PosicaoLida.inicio(anterior.arquivo());
-            List<byte[]> linhas = linhasInteiras(canal, partida.posicao());
-            long posicao = partida.posicao() + linhas.stream().mapToLong(linha -> linha.length + 1L).sum();
-            byte[] comeco = comeco(canal, (int) Math.min(posicao, COMECO));
-            return new Trecho(traduz(registro, partida.linhas(), linhas), new PosicaoLida(anterior.arquivo(), posicao,
-                    partida.linhas() + linhas.size(), comeco.length, Chave.de(comeco)));
+            SeparadorDeLinhas lido = SeparadorDeLinhas.le(canal, partida.posicao());
+            byte[] comeco = comeco(canal, (int) Math.min(lido.fim(), COMECO));
+            return new Trecho(traduz(registro, partida.linhas(), lido.linhas()), new PosicaoLida(anterior.arquivo(),
+                    lido.fim(), partida.linhas() + lido.linhas().size(), comeco.length, Chave.de(comeco)));
+        }
+    }
+
+    private static BasicFileAttributes atributos(Path caminho) throws IOException {
+        return Files.readAttributes(caminho, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private static void confere(boolean mesmo) throws IOException {
+        if (!mesmo) {
+            throw new FileSystemException("o arquivo foi trocado depois de achado");
         }
     }
 
@@ -92,43 +103,17 @@ public class PastaDeRegistros {
         return Arrays.copyOf(bytes.array(), bytes.position());
     }
 
-    /** O que vier depois da última quebra de linha fica de fora: a linha ainda está sendo escrita. */
-    private static List<byte[]> linhasInteiras(FileChannel canal, long inicio) throws IOException {
-        List<byte[]> linhas = new ArrayList<>();
-        ByteArrayOutputStream aberta = new ByteArrayOutputStream();
-        ByteBuffer bloco = ByteBuffer.allocate(BLOCO);
-        long lido = 0;
-        while (linhas.size() < LINHAS_POR_TRECHO && (lido < BYTES_POR_TRECHO || linhas.isEmpty())) {
-            int quantos = canal.read(bloco.clear(), inicio + lido);
-            if (quantos < 0) {
-                break;
-            }
-            lido += quantos;
-            separa(bloco.array(), quantos, aberta, linhas);
-        }
-        return linhas;
-    }
-
-    private static void separa(byte[] bloco, int quantos, ByteArrayOutputStream aberta, List<byte[]> linhas) {
-        int comeco = 0;
-        for (int i = 0; i < quantos && linhas.size() < LINHAS_POR_TRECHO; i++) {
-            if (bloco[i] == '\n') {
-                aberta.write(bloco, comeco, i - comeco);
-                linhas.add(aberta.toByteArray());
-                aberta.reset();
-                comeco = i + 1;
-            }
-        }
-        aberta.write(bloco, comeco, quantos - comeco);
-    }
-
-    private List<LinhaLida> traduz(Registro registro, long lidasAntes, List<byte[]> linhas) {
+    private List<LinhaLida> traduz(Registro registro, long lidasAntes, List<SeparadorDeLinhas.Linha> linhas) {
         List<LinhaLida> traduzidas = new ArrayList<>();
         long numero = lidasAntes;
-        for (byte[] linha : linhas) {
+        for (SeparadorDeLinhas.Linha linha : linhas) {
             numero++;
+            if (linha.enorme()) {
+                LOG.warn("Linha pulada, com mais de 20 MB: arquivo {}, linha {}", registro.nome(), numero);
+                continue;
+            }
             try {
-                tradutor.traduz(linha).ifPresent(traduzidas::add);
+                tradutor.traduz(numero, linha.conteudo()).ifPresent(traduzidas::add);
             } catch (LinhaInvalida e) {
                 LOG.warn("Linha pulada, sem o formato esperado: arquivo {}, linha {}", registro.nome(), numero);
             }

@@ -42,3 +42,13 @@ Dúvida: de que linhas tirar a pasta da sessão, e o que fazer quando duas têm 
 
 ### Sugestões da revisão da #3 viraram critérios da #4 e da #7 (#3)
 Dúvida: devolver já ao DEV ou deixar para depois. Escolha: deixar para as issues que mexem nesses pontos. São o nome "Diário de IA" na página, `content` que não é texto nem lista, segredo em nome de arquivo no log e valor com aspas escapadas. Nenhuma quebra critério da #3. Fácil de desfazer: sim.
+
+### Banco de outra pessoa, aberto a outros, impede o programa de ligar (#4)
+Dúvida: o SPEC diz que o banco nasce com 600, mas não o que fazer com um que já existia aberto. Escolha: se é da própria pessoa, passa a 600 ao ligar; se é de outra, o programa sai e pede outro arquivo em `SQLITE_ARQUIVO`. A pasta que já existia nunca é mudada. Motivo: ninguém mais pode ler o diário. Limite: apontar por engano para um arquivo comum seu também o deixa com 600, sem tocar no conteúdo. Alternativa: só avisar no log. Fácil de desfazer: sim.
+
+### Pedido malfeito recebe a página genérica do Tomcat (#4)
+Dúvida: a página de erro própria vale também para o pedido que o Tomcat recusa sozinho, como o sem `Host`? Escolha: não; ele leva os cabeçalhos de proteção, mas o corpo é o do Tomcat, em inglês. Motivo: navegador não envia pedido assim, e a issue aceita o 400 dele. Fácil de desfazer: sim.
+
+### Pendências
+- Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
+- Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

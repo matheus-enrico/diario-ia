@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -26,8 +27,12 @@ import org.springframework.util.FileSystemUtils;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
-/** A aplicação inteira com pasta e banco só dos testes, vazios antes de cada um. Quem chama a rodada é o teste. */
-@SpringBootTest(properties = "diario.rodada-automatica=false")
+/**
+ * A aplicação inteira, num servidor de verdade, com pasta e banco só dos testes, vazios antes de cada um. Quem chama a
+ * rodada é o teste.
+ */
+@SpringBootTest(properties = {"diario.rodada-automatica=false", "server.address=0.0.0.0"},
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 public abstract class TesteDoDiario {
 
@@ -36,6 +41,9 @@ public abstract class TesteDoDiario {
 
     @Autowired
     protected MockMvc mvc;
+
+    @LocalServerPort
+    protected int porta;
 
     @Autowired
     protected Rodada rodada;
@@ -79,8 +87,13 @@ public abstract class TesteDoDiario {
     }
 
     protected String pagina() throws Exception {
-        return mvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse()
+        return mvc.perform(get("/").header("Host", "localhost")).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** Um pedido pela rede, com os cabeçalhos exatamente como escritos aqui: "Host: localhost". */
+    protected Resposta pede(String metodo, String caminho, String... cabecalhos) throws IOException {
+        return Resposta.de(porta, metodo, caminho, cabecalhos);
     }
 
     /** O que a página mostra de cada projeto, na ordem dela: "loja-api 3 ações". */

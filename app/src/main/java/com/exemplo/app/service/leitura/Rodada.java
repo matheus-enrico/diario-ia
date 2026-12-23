@@ -1,16 +1,20 @@
 package com.exemplo.app.service.leitura;
 
+import com.exemplo.app.client.claudecode.Achados;
 import com.exemplo.app.client.claudecode.PastaDeRegistros;
 import com.exemplo.app.client.claudecode.Registro;
 import com.exemplo.app.model.Erro;
 import com.exemplo.app.model.LinhaLida;
+import com.exemplo.app.model.LinhaRecusada;
 import com.exemplo.app.model.Lote;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
+import com.exemplo.app.model.ProblemaDaPasta;
 import com.exemplo.app.model.Trecho;
 import com.exemplo.app.repository.Gravador;
 import com.exemplo.app.repository.PosicaoRepository;
 import java.io.IOException;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,18 +29,42 @@ public class Rodada {
     private final PosicaoRepository posicoes;
     private final Gravador gravador;
 
+    /** Escrita só pela rodada e lida pelas páginas, que não esperam por ela. */
+    private volatile Situacao situacao = new Situacao.Procurando();
+    private boolean jaLeuTudo;
+
     public Rodada(PastaDeRegistros pasta, PosicaoRepository posicoes, Gravador gravador) {
         this.pasta = pasta;
         this.posicoes = posicoes;
         this.gravador = gravador;
     }
 
+    public Situacao situacao() {
+        return situacao;
+    }
+
     public synchronized void executa() {
-        try {
-            pasta.registros().forEach(this::leAteOFim);
-        } catch (IOException | RuntimeException e) {
-            LOG.warn("Não consegui abrir a pasta de registros. Tento de novo na próxima rodada. {}", Erro.resumo(e));
+        Achados achados = pasta.registros();
+        achados.problema().ifPresentOrElse(this::contaOProblema, () -> le(achados.registros()));
+    }
+
+    private void contaOProblema(ProblemaDaPasta problema) {
+        Situacao nova = new Situacao.SemRegistros(problema, pasta.caminho());
+        if (!nova.equals(situacao)) {
+            LOG.warn("Nenhum registro para ler em {}: {}. Tento de novo a cada rodada.", pasta.caminho(), problema);
         }
+        situacao = nova;
+    }
+
+    private void le(List<Registro> registros) {
+        int lidos = 0;
+        for (Registro registro : registros) {
+            situacao = jaLeuTudo ? new Situacao.EmDia() : new Situacao.Lendo(lidos, registros.size());
+            leAteOFim(registro);
+            lidos++;
+        }
+        jaLeuTudo = true;
+        situacao = new Situacao.EmDia();
     }
 
     private void leAteOFim(Registro registro) {
@@ -44,7 +72,7 @@ public class Rodada {
             PosicaoLida posicao = posicoes.de(registro.chave());
             Trecho trecho = pasta.le(registro, posicao);
             while (!trecho.posicao().equals(posicao)) {
-                gravador.grava(lote(trecho));
+                grava(registro, lote(trecho));
                 posicao = trecho.posicao();
                 trecho = pasta.le(registro, posicao);
             }
@@ -53,12 +81,22 @@ public class Rodada {
         }
     }
 
+    private void grava(Registro registro, Lote lote) {
+        try {
+            gravador.grava(lote);
+        } catch (LinhaRecusada e) {
+            LOG.debug("Refaço o lote linha a linha. {}", Erro.resumo(e));
+            gravador.gravaPulandoRecusadas(lote).forEach(numero ->
+                    LOG.warn("Linha pulada, recusada pelo banco: arquivo {}, linha {}", registro.nome(), numero));
+        }
+    }
+
     private static Lote lote(Trecho trecho) {
         return new Lote(trecho.linhas().stream().map(Rodada::linha).toList(), trecho.posicao());
     }
 
     private static Lote.Linha linha(LinhaLida lida) {
-        return new Lote.Linha(lida.sessao(), lida.instante(), lida.deSubagente(), lida.pasta().map(Pasta::de),
-                lida.usos());
+        return new Lote.Linha(lida.numero(), lida.sessao(), lida.instante(), lida.deSubagente(),
+                lida.pasta().map(Pasta::de), lida.usos());
     }
 }

@@ -64,6 +64,7 @@ class ContagemTests extends TesteDoDiario {
 
     @Test
     void semNenhumaAcaoDizIsso() throws Exception {
+        escreve("s1.jsonl", fala("s1", "/home/ana/loja-api", "2026-12-23T14:30:00.000Z"));
         rodada.executa();
 
         assertThat(pagina()).contains("Nenhuma ação encontrada nos registros.");
