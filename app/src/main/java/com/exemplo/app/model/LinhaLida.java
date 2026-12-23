@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** O que uma linha de registro conta: de que sessão é, em que pasta estava e que ações traz. */
-public record LinhaLida(Identificador sessao, Instant instante, boolean deSubagente, Optional<TextoCru> pasta,
-        List<Uso> usos) {
+/** O que uma linha de registro, com o número dela no arquivo, conta: de que sessão é, em que pasta estava e que ações traz. */
+public record LinhaLida(long numero, Identificador sessao, Instant instante, boolean deSubagente,
+        Optional<TextoCru> pasta, List<Uso> usos) {
 }

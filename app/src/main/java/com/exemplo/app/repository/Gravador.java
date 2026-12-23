@@ -1,31 +1,77 @@
 package com.exemplo.app.repository;
 
 import com.exemplo.app.model.Identificador;
+import com.exemplo.app.model.LinhaRecusada;
 import com.exemplo.app.model.Lote;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 /** A única classe que grava no banco. */
 @Repository
 public class Gravador {
 
-    private final JdbcClient banco;
+    private static final int GRUPO_DO_ERRO = 0xff;
 
-    public Gravador(@Qualifier("gravacao") JdbcClient banco) {
+    private final JdbcClient banco;
+    private final TransactionTemplate cadaLinha;
+
+    public Gravador(@Qualifier("gravacao") JdbcClient banco, PlatformTransactionManager transacoes) {
         this.banco = banco;
+        this.cadaLinha = new TransactionTemplate(transacoes);
+        this.cadaLinha.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
+    /**
+     * Ou entra tudo, ou nada.
+     *
+     * @throws LinhaRecusada se uma das linhas nunca vai entrar
+     */
     @Transactional
     public void grava(Lote lote) {
+        lote.linhas().forEach(this::grava);
+        gravaPosicao(lote.posicao());
+    }
+
+    /** Desfaz só as linhas recusadas e grava o resto. Outra falha desfaz tudo. Devolve os números das que pulou. */
+    @Transactional
+    public List<Long> gravaPulandoRecusadas(Lote lote) {
+        List<Long> puladas = new ArrayList<>();
         for (Lote.Linha linha : lote.linhas()) {
-            linha.pasta().ifPresentOrElse(pasta -> gravaSessao(linha, pasta), () -> gravaSessaoSemPasta(linha.sessao()));
-            linha.usos().forEach(uso -> gravaAcao(uso.codigo(), linha));
+            try {
+                cadaLinha.executeWithoutResult(situacao -> grava(linha));
+            } catch (LinhaRecusada e) {
+                puladas.add(linha.numero());
+            }
         }
         gravaPosicao(lote.posicao());
+        return puladas;
+    }
+
+    private void grava(Lote.Linha linha) {
+        try {
+            linha.pasta().ifPresentOrElse(pasta -> gravaSessao(linha, pasta), () -> gravaSessaoSemPasta(linha.sessao()));
+            linha.usos().forEach(uso -> gravaAcao(uso.codigo(), linha));
+        } catch (DataAccessException e) {
+            throw foiRestricao(e) ? new LinhaRecusada(e) : e;
+        }
+    }
+
+    /** Disco cheio ou banco ocupado passam: a mesma linha entra depois. Restrição, não. */
+    private static boolean foiRestricao(DataAccessException erro) {
+        return erro.getMostSpecificCause() instanceof SQLiteException sqlite
+                && (sqlite.getResultCode().code & GRUPO_DO_ERRO) == SQLiteErrorCode.SQLITE_CONSTRAINT.code;
     }
 
     /**

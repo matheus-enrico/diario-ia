@@ -10,39 +10,52 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Traduz uma linha do registro. Só aqui se conhecem os nomes de campo do Claude Code. */
 class Tradutor {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+    // O limite de tamanho é o da linha: o do Jackson, menor, recusaria um texto grande que o diário aceita.
+    private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
+            .streamReadConstraints(StreamReadConstraints.builder().maxStringLength(SeparadorDeLinhas.MAIOR_LINHA).build())
+            .build()).build();
 
     /** Vazio quando a linha é de um tipo que não interessa ao diário. */
-    Optional<LinhaLida> traduz(byte[] linha) throws LinhaInvalida {
+    Optional<LinhaLida> traduz(long numero, byte[] linha) throws LinhaInvalida {
         JsonNode raiz = json(linha);
-        String tipo = raiz.path("type").asString("");
+        exige(raiz.path("type").isString());
+        String tipo = raiz.path("type").stringValue();
         boolean daIa = "assistant".equals(tipo);
         if (!daIa && !"user".equals(tipo)) {
             return Optional.empty();
         }
+        JsonNode conteudo = raiz.path("message").path("content");
+        exige(conteudo.isString() || conteudo.isArray());
         return Optional.of(new LinhaLida(
+                numero,
                 identificador(raiz.path("sessionId")),
                 instante(raiz.path("timestamp")),
                 raiz.path("isSidechain").asBoolean(false),
                 pasta(raiz.path("cwd")),
-                daIa ? usos(raiz.path("message").path("content")) : List.of()));
+                daIa ? usos(conteudo) : List.of()));
     }
 
     private static JsonNode json(byte[] linha) throws LinhaInvalida {
         try {
             JsonNode raiz = JSON.readTree(linha);
-            if (!raiz.isObject()) {
-                throw new LinhaInvalida();
-            }
+            exige(raiz.isObject());
             return raiz;
         } catch (JacksonException e) {
             throw new LinhaInvalida(e);
+        }
+    }
+
+    private static void exige(boolean esperado) throws LinhaInvalida {
+        if (!esperado) {
+            throw new LinhaInvalida();
         }
     }
 
@@ -57,9 +70,7 @@ class Tradutor {
     }
 
     private static Identificador identificador(JsonNode campo) throws LinhaInvalida {
-        if (!campo.isString() || !Identificador.aceita(campo.stringValue())) {
-            throw new LinhaInvalida();
-        }
+        exige(campo.isString() && Identificador.aceita(campo.stringValue()));
         return new Identificador(campo.stringValue());
     }
 
