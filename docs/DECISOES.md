@@ -72,8 +72,10 @@ Escolhas dentro da regra:
 - `pwd: $(pwd)` e `PWD=$PWD` ficam iguais: o valor é a pasta atual.
 - `Authorization` só é garantido com `Bearer` e `Basic`, como o SPEC pede. Em outros esquemas pode sumir só a primeira palavra.
 
+O dono mudou depois o que encerra a tarefa (topo da #7): só reprova segredo de forma escrita na 4.3 à vista num comando que alguém escreveria de verdade, texto que trava a leitura e mudança nos três exemplos de texto comum do SPEC. Esconder demais em outro texto, caso só de sorteio e forma fora da 4.3 são limites conhecidos.
+
 Limites conhecidos, para o README (#19). Ficam à vista, porque a 4.3 só lista nome com `=` ou `:` e opções de comando:
-- `aws configure set aws_secret_access_key x`, `npm config set ..._authToken x`, `gh secret set NOME --body x`, `sshpass -p x`, `redis-cli -a x`, `ALTER USER ... PASSWORD 'x'`, `<password>x</password>`, `#define TOKEN "x"`, `token <- "x"`, `Map.of("password", "x")` e `a senha é: x`.
+- `aws configure set aws_secret_access_key x`, `npm config set ..._authToken x`, `gh secret set NOME --body x`, `sshpass -p x`, `redis-cli -a x`, `ALTER USER ... PASSWORD 'x'`, `<password>x</password>`, `#define TOKEN "x"`, `token <- "x"`, `Map.of("password", "x")`, `set -x PASSWORD x` do fish, `jq --arg senha x` e `a senha é: x`.
 - Nome com ponto (`api.key=x`), sinal codificado (`token%3Dx`), `curl` guardado numa variável (`$C -u ana:x`) ou lendo a senha de outro lugar (`curl -K -`).
 - `curl -d '...; ...' -u ana:x` dentro de outro comando entre aspas, com aspas escapadas na senha e aspas que não fecham antes (`# the '90s`) e depois (`# 5" de tela`): 2 casos em 3 milhões de sorteios.
 - Um texto colado em duas linhas (`"a" \` e, embaixo, `"b"`).
