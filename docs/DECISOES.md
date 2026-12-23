@@ -123,6 +123,7 @@ Limites conhecidos:
 - Com data mal escrita, os campos de data viram campos de texto: o navegador apagaria uma data que não existe.
 - As 200 letras contam cada emoji simples como uma, sem os espaços das pontas.
 - Linha com texto e sem `uuid` válido é pulada inteira, com aviso no log, como a que não tem `sessionId`.
+- `mascaraAguentaTextoHostil` foi dividido em dois testes. No GitHub, a soma dos casos passou uma vez do prazo de 5 minutos, sem nenhum caso lento. Os casos, o limite de 5 s de cada um e o prazo por teste são os mesmos.
 - Um `<system-reminder>` que não fecha fica na mensagem: pode ser a pessoa falando dele.
 
 Limites conhecidos:
