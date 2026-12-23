@@ -61,7 +61,7 @@ Combinação difícil escondida por inteiro não é erro. Segredo à vista, text
 Continua valendo o limite do SPEC (4.9): a troca reconhece formas conhecidas e não garante tudo. Valor montado por variável, por pedaços colados (`"a"'b'\c`) ou por outro programa pode sobrar em parte.
 
 Escolhas dentro da regra:
-- Seguem a letra da seção 4.3 e perdem o valor, mesmo sem segredo: `max_tokens: 4096`, `token == null` e `http://localhost:5173/@vite/client`.
+- Seguem a letra da seção 4.3 e perdem o valor, mesmo sem segredo: `max_tokens: 4096`, `token == null`, `http://localhost:5173/@vite/client` e o endereço com porta e um e-mail na consulta (`http://localhost:8080/usuarios?email=...`).
 - Um `[` de teste do terminal conta como lista: `[ "$PWD" = /x ] && PWD=x` some inteiro.
 - Ler a pasta atual, com `$PWD` ou `$(pwd)`, não é dar nome a uma senha: `docker run -v "$(pwd)":/app` fica igual.
 - Some o texto inteiro quando o valor não é o que vem logo depois do sinal: há um tipo no meio (`token: string = "x"`, `var token *string = x`), mais de um valor (`token = a || "x"`, `user, token = "ana", "x"`) ou o valor está na linha de baixo (`token:`) ou no campo ao lado (`name: TOKEN` e `value: x`).
@@ -73,7 +73,8 @@ Escolhas dentro da regra:
 - `Authorization` só é garantido com `Bearer` e `Basic`, como o SPEC pede. Em outros esquemas pode sumir só a primeira palavra.
 
 Limites conhecidos, para o README (#19). Ficam à vista, porque a 4.3 só lista nome com `=` ou `:` e opções de comando:
-- `aws configure set aws_secret_access_key x`, `npm config set ..._authToken x`, `gh secret set NOME --body x`, `sshpass -p x`, `redis-cli -a x`, `ALTER USER ... PASSWORD 'x'`, `<password>x</password>`, `#define TOKEN "x"` e `token <- "x"`.
+- `aws configure set aws_secret_access_key x`, `npm config set ..._authToken x`, `gh secret set NOME --body x`, `sshpass -p x`, `redis-cli -a x`, `ALTER USER ... PASSWORD 'x'`, `<password>x</password>`, `#define TOKEN "x"`, `token <- "x"`, `Map.of("password", "x")` e `a senha é: x`.
+- Nome com ponto (`api.key=x`), sinal codificado (`token%3Dx`), `curl` guardado numa variável (`$C -u ana:x`) ou lendo a senha de outro lugar (`curl -K -`).
 - `curl -d '...; ...' -u ana:x` dentro de outro comando entre aspas, com aspas escapadas na senha e aspas que não fecham antes (`# the '90s`) e depois (`# 5" de tela`): 2 casos em 3 milhões de sorteios.
 - Um texto colado em duas linhas (`"a" \` e, embaixo, `"b"`).
 
