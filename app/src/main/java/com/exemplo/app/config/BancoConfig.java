@@ -1,8 +1,6 @@
 package com.exemplo.app.config;
 
 import com.zaxxer.hikari.HikariDataSource;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,24 +25,33 @@ class BancoConfig {
     private static final int CONEXOES_DE_LEITURA = 5;
     private static final int ESPERA_MS = 5000;
 
-    private final Path arquivo;
+    private final Path pedido;
 
-    BancoConfig(@Value("${diario.banco}") Path arquivo) {
-        this.arquivo = arquivo.toAbsolutePath();
+    BancoConfig(@Value("${diario.banco}") String pedido) {
+        this.pedido = Path.of(pedido);
     }
 
     @Bean
-    HikariDataSource bancoDeGravacao() throws IOException {
-        Files.createDirectories(arquivo.getParent());
-        HikariDataSource conexoes = conexoes("gravacao", 1);
-        atualizaEsquema(conexoes);
-        return conexoes;
+    ArquivoDoBanco arquivoDoBanco() {
+        return ArquivoDoBanco.reserva(pedido);
+    }
+
+    @Bean
+    HikariDataSource bancoDeGravacao(ArquivoDoBanco arquivo) {
+        HikariDataSource conexoes = conexoes(arquivo, "gravacao", 1);
+        try {
+            atualizaEsquema(conexoes);
+            return conexoes;
+        } catch (RuntimeException e) {
+            conexoes.close();
+            throw ArquivoDoBanco.naoAbre(pedido, e);
+        }
     }
 
     @Bean
     @DependsOn("bancoDeGravacao")
-    HikariDataSource bancoDeLeitura() {
-        HikariDataSource conexoes = conexoes("leitura", CONEXOES_DE_LEITURA);
+    HikariDataSource bancoDeLeitura(ArquivoDoBanco arquivo) {
+        HikariDataSource conexoes = conexoes(arquivo, "leitura", CONEXOES_DE_LEITURA);
         conexoes.setConnectionInitSql("PRAGMA query_only = ON");
         return conexoes;
     }
@@ -64,14 +71,14 @@ class BancoConfig {
         return new DataSourceTransactionManager(banco);
     }
 
-    private HikariDataSource conexoes(String nome, int quantas) {
+    private static HikariDataSource conexoes(ArquivoDoBanco arquivo, String nome, int quantas) {
         SQLiteConfig opcoes = new SQLiteConfig();
         opcoes.setJournalMode(SQLiteConfig.JournalMode.WAL);
         opcoes.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         opcoes.setBusyTimeout(ESPERA_MS);
         opcoes.enforceForeignKeys(true);
         SQLiteDataSource sqlite = new SQLiteDataSource(opcoes);
-        sqlite.setUrl("jdbc:sqlite:" + arquivo);
+        sqlite.setUrl("jdbc:sqlite:" + arquivo.caminho());
         HikariDataSource conexoes = new HikariDataSource();
         conexoes.setDataSource(sqlite);
         conexoes.setPoolName(nome);

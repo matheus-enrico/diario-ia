@@ -15,8 +15,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 class LeituraConfig {
 
     @Bean
-    PastaDeRegistros pastaDeRegistros(@Value("${diario.entrada}") Path pasta) {
-        return new PastaDeRegistros(pasta);
+    PastaDeRegistros pastaDeRegistros(@Value("${diario.entrada}") String pasta) {
+        return new PastaDeRegistros(Path.of(pasta));
     }
 
     /** Desligada nos testes que precisam decidir a hora de cada rodada. */
