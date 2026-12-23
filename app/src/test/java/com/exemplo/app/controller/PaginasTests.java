@@ -8,6 +8,8 @@ import com.exemplo.app.TesteDoDiario;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PaginasTests extends TesteDoDiario {
 
@@ -55,6 +57,33 @@ class PaginasTests extends TesteDoDiario {
         assertThat(resposta.codigo()).isEqualTo(500);
         confereErro(resposta, "Algo deu errado");
         assertThat(resposta.corpo()).doesNotContain("começo da página");
+    }
+
+    /** O corpo é sempre a página, e nunca JSON, mesmo para quem só aceita JSON. */
+    @ParameterizedTest
+    @ValueSource(strings = {"text/html", "application/json", "application/problem+json", "image/png", "*/*", "torto"})
+    void paginaDeErroEAMesmaComQualquerMetodoEQualquerAccept(String aceita) throws Exception {
+        String accept = "Accept: " + aceita;
+        for (String metodo : List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "INVENTADO", "TRACE")) {
+            confereErro(pede(metodo, "/", "Host: mau.exemplo", accept), 403, "Pedido recusado");
+        }
+        for (String metodo : List.of("GET", "POST", "PUT", "DELETE", "PATCH", "INVENTADO")) {
+            confereErro(pede(metodo, "/nao-existe", DAQUI, accept), 404, "Página não encontrada");
+            confereErro(pede(metodo, "/error", DAQUI, accept), 404, "Página não encontrada");
+        }
+        for (String metodo : List.of("POST", "PUT", "DELETE", "PATCH", "INVENTADO", "TRACE")) {
+            confereErro(pede(metodo, "/", DAQUI, accept), 405, "Pedido não aceito");
+        }
+        for (String metodo : List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "INVENTADO")) {
+            confereErro(pede(metodo, "/teste/quebra-sempre", DAQUI, accept), 500, "Algo deu errado");
+        }
+    }
+
+    private static void confereErro(Resposta resposta, int codigo, String titulo) {
+        assertThat(resposta.codigo()).isEqualTo(codigo);
+        confereErro(resposta, titulo);
+        assertThat(resposta.cabecalhos()).containsEntry("X-Frame-Options", List.of("DENY"))
+                .containsKeys("Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy");
     }
 
     private static void confereErro(Resposta resposta, String titulo) {
