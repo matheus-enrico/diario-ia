@@ -180,7 +180,7 @@ class LinhasComDefeitoTests extends TesteDoDiario {
     void linhaDe4MbComAcentosELida() throws Exception {
         String linha = acao("toolu_acentos");
         String acentos = "ã".repeat((4 * MB - linha.length()) / 2);
-        escreve("s1.jsonl", linha.replace("mvn test", acentos), acao("toolu_depois"));
+        escreve("s1.jsonl", linha.replace("npm start", acentos), acao("toolu_depois"));
 
         rodada.executa();
 
@@ -223,7 +223,7 @@ class LinhasComDefeitoTests extends TesteDoDiario {
     /** Uma ação cujo comando, um texto só, completa o tamanho pedido em bytes. */
     private static String comTamanho(String codigo, int bytes) {
         String linha = acao(codigo);
-        return linha.replace("mvn test", "x".repeat(bytes - linha.length() + "mvn test".length()));
+        return linha.replace("npm start", "x".repeat(bytes - linha.length() + "npm start".length()));
     }
 
     private List<String> codigos() {

@@ -43,7 +43,7 @@ class ResumoDoDiaTests extends TesteDoDiario {
             "WebFetch     | url           | http://ana:x@a.exemplo:80 | loja-api: Acessou o site a.exemplo",
             "WebFetch     | url           | sem endereço           | loja-api: Rodou 1 outro comando",
             "Edit         | outro         | x                      | loja-api: Rodou 1 outro comando",
-            "Bash         | command       | rm -rf build           | loja-api: Rodou 1 outro comando",
+            "Bash         | command       | rm -rf build           | loja-api: Apagou 1 vez",
             "Task         | prompt        | Ache o token           | loja-api: Rodou 1 outro comando"})
     void cadaFerramentaTemOSeuTipo(String ferramenta, String campo, String valor, String esperado) throws Exception {
         linhas.add(uso("s1", LOJA, HORA, "toolu_1", ferramenta, campo, valor));

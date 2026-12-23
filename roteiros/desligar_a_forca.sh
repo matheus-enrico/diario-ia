@@ -14,7 +14,7 @@ pasta, arquivos, por_arquivo = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 def acao(n):
     return json.dumps({"type": "assistant", "uuid": f"u{n}", "sessionId": f"s{n // por_arquivo}", "cwd": "/home/ana/loja-api",
         "timestamp": "2026-12-23T14:30:00.000Z", "isSidechain": False, "message": {"role": "assistant",
-        "content": [{"type": "tool_use", "id": f"toolu_{n}", "name": "Bash", "input": {"command": "mvn test"}}]}}) + "\n"
+        "content": [{"type": "tool_use", "id": f"toolu_{n}", "name": "Bash", "input": {"command": "npm start"}}]}}) + "\n"
 for a in range(arquivos):
     with open(f"{pasta}/s{a}.jsonl", "w") as f:
         f.writelines(acao(n) for n in range(max(0, a * por_arquivo - 1), (a + 1) * por_arquivo))

@@ -7,6 +7,10 @@ public enum Tipo {
     CRIOU,
     ALTEROU,
     LEU,
+    TESTOU,
+    APAGOU,
+    INSTALOU,
+    COMPILOU,
     ACESSOU_SITE,
     OUTRO
 }

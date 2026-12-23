@@ -37,15 +37,16 @@ final class TradutorDeUsos {
         String ferramenta = texto(bloco, "name").orElseThrow(LinhaInvalida::new);
         JsonNode entrada = bloco.path("input");
         Tipo tipo = tipo(ferramenta);
+        boolean comando = "Bash".equals(ferramenta);
         Optional<String> detalhe = switch (tipo) {
-            case OUTRO -> "Bash".equals(ferramenta) ? texto(entrada, "command") : Optional.empty();
+            case OUTRO -> comando ? texto(entrada, "command") : Optional.empty();
             case ACESSOU_SITE -> texto(entrada, "url").flatMap(TradutorDeUsos::site);
             default -> texto(entrada, "NotebookEdit".equals(ferramenta) ? "notebook_path" : "file_path")
                     .map(caminho -> normaliza(caminho, pasta));
         };
         // Sem o arquivo ou o site, não dá para dizer o que a ação fez: sobra o nome da ferramenta.
         return new Uso(Campos.identificador(bloco.path("id")), detalhe.isPresent() ? tipo : Tipo.OUTRO,
-                new TextoCru(detalhe.orElse(ferramenta)));
+                new TextoCru(detalhe.orElse(ferramenta)), comando && detalhe.isPresent());
     }
 
     private static Tipo tipo(String ferramenta) {

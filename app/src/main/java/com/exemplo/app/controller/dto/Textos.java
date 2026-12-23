@@ -30,6 +30,10 @@ final class Textos {
             case CRIOU -> "criou";
             case ESCREVEU, ALTEROU -> "alterou";
             case LEU -> "leu";
+            case TESTOU -> "rodou testes";
+            case APAGOU -> "apagou";
+            case INSTALOU -> "instalou";
+            case COMPILOU -> "compilou";
             case ACESSOU_SITE -> "acessou site";
             case OUTRO -> "outro comando";
         };

@@ -28,7 +28,9 @@ public class ResumoRepository {
     public List<Contagem> contagens(Periodo periodo) {
         return banco.sql("""
                 SELECT projeto, linha, count(DISTINCT unidade) AS unidades,
-                       count(DISTINCT CASE tipo WHEN 'criou' THEN unidade END) AS criados
+                       count(DISTINCT CASE tipo WHEN 'criou' THEN unidade END) AS criados,
+                       count(DISTINCT CASE situacao WHEN 'falha' THEN unidade END) AS falharam,
+                       count(DISTINCT CASE situacao WHEN 'sucesso' THEN unidade END) AS passaram
                 FROM linha_do_dia
                 WHERE instante >= :inicio AND instante < :fim AND grupo = 'contada'
                 GROUP BY projeto, linha
@@ -36,7 +38,8 @@ public class ResumoRepository {
                 .param("inicio", periodo.inicio().toEpochMilli())
                 .param("fim", periodo.fim().toEpochMilli())
                 .query((linha, numero) -> new Contagem(linha.getLong("projeto"), valor(Linha.class, linha.getString("linha")),
-                        linha.getInt("unidades"), linha.getInt("criados")))
+                        linha.getInt("unidades"), linha.getInt("criados"), linha.getInt("falharam"),
+                        linha.getInt("passaram")))
                 .list();
     }
 

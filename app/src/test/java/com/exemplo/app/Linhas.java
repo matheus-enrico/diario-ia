@@ -71,7 +71,7 @@ public final class Linhas {
     private static String daIa(String sessao, String pasta, String hora, boolean subagente, String... codigos) {
         String blocos = Arrays.stream(codigos)
                 .map(codigo -> """
-                        {"type":"tool_use","id":"%s","name":"Bash","input":{"command":"mvn test"}}""".formatted(codigo))
+                        {"type":"tool_use","id":"%s","name":"Bash","input":{"command":"npm start"}}""".formatted(codigo))
                 .collect(Collectors.joining(",", "[{\"type\":\"text\",\"text\":\"Vou fazer.\"},", "]"));
         return linha("assistant", sessao, pasta, hora, subagente, blocos.replace(",]", "]"));
     }

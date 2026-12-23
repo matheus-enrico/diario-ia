@@ -1,7 +1,7 @@
 package com.exemplo.app.repository;
 
 import com.exemplo.app.model.Acao;
-import com.exemplo.app.model.Chave;
+import com.exemplo.app.model.Efeito;
 import com.exemplo.app.model.Identificador;
 import com.exemplo.app.model.LinhaRecusada;
 import com.exemplo.app.model.Lote;
@@ -117,26 +117,30 @@ public class Gravador {
     /** Só a primeira cópia lida vale: em outra pasta, o mesmo caminho relativo pareceria ser outro arquivo. */
     private void gravaAcao(Acao acao, Lote.Linha linha) {
         int novas = banco.sql("""
-                INSERT INTO acao (codigo, sessao, instante, detalhe)
-                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante, :detalhe)
+                INSERT INTO acao (codigo, sessao, instante, detalhe, saida_escondida)
+                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante, :detalhe, :escondida)
                 ON CONFLICT (codigo) DO NOTHING
                 """)
                 .param("codigo", acao.codigo().valor())
                 .param("sessao", linha.sessao().valor())
                 .param("instante", linha.instante().toEpochMilli())
                 .param("detalhe", acao.detalhe().valor())
+                .param("escondida", acao.saidaEscondida() ? 1 : 0)
                 .update();
-        if (novas == 0) {
-            return;
+        if (novas > 0) {
+            acao.efeitos().forEach(efeito -> gravaEfeito(acao.codigo(), efeito));
         }
+    }
+
+    private void gravaEfeito(Identificador acao, Efeito efeito) {
         banco.sql("""
                 INSERT INTO efeito (acao, tipo, chave, alvo)
                 VALUES ((SELECT id FROM acao WHERE codigo = :codigo), :tipo, :chave, :alvo)
                 """)
-                .param("codigo", acao.codigo().valor())
-                .param("tipo", nome(acao.tipo()))
-                .param("chave", acao.chave().map(Chave::valor).orElse(""))
-                .param("alvo", acao.chave().isPresent() ? acao.detalhe().valor() : "")
+                .param("codigo", acao.valor())
+                .param("tipo", nome(efeito.tipo()))
+                .param("chave", efeito.chave() == null ? "" : efeito.chave().valor())
+                .param("alvo", efeito.alvo() == null ? "" : efeito.alvo().valor())
                 .update();
     }
 
