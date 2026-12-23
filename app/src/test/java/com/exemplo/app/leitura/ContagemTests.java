@@ -74,6 +74,9 @@ class ContagemTests extends TesteDoDiario {
                 "[]",
                 "{\"type\":\"assistant\"}",
                 acoes("s1", "/home/ana/loja-api", "ontem", "toolu_1"),
+                uso("s1", "/home/ana/loja-api", "2026-12-23T14:30:00.000Z", "toolu_4", " ", "command", "ls"),
+                uso("s1", "/home/ana/loja-api", "2026-12-23T14:30:00.000Z", "toolu_5", "Bash", "command", "ls")
+                        .replace("\"name\":\"Bash\",", ""),
                 acoes("s1", "/home/ana/loja-api", "+999999999-01-01T00:00:00Z", "toolu_2"),
                 acoes("s1", "/home/ana/loja-api", "2026-12-23T14:30:00.000Z", "código com espaço"),
                 acoes("s1", "/home/ana/loja-api", "2026-12-23T14:30:00.000Z", "toolu_3"));

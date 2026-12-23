@@ -35,7 +35,7 @@ final class TradutorDeUsos {
     }
 
     private static Uso uso(JsonNode bloco, Optional<TextoCru> pasta) throws LinhaInvalida {
-        String ferramenta = bloco.path("name").asString("");
+        String ferramenta = texto(bloco, "name").orElseThrow(LinhaInvalida::new);
         JsonNode entrada = bloco.path("input");
         Tipo tipo = tipo(ferramenta);
         Optional<String> detalhe = switch (tipo) {
