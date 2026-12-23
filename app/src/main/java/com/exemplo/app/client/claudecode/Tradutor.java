@@ -7,6 +7,7 @@ import com.exemplo.app.model.LinhaLida;
 import com.exemplo.app.model.TextoCru;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import tools.jackson.core.JacksonException;
@@ -22,6 +23,7 @@ class Tradutor {
     private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
             .streamReadConstraints(StreamReadConstraints.builder().maxStringLength(SeparadorDeLinhas.MAIOR_LINHA).build())
             .build()).build();
+    private static final int ULTIMO_ANO = 9999;
 
     /** Vazio quando a linha é de um tipo que não interessa ao diário. */
     Optional<LinhaLida> traduz(long numero, byte[] linha) throws LinhaInvalida {
@@ -58,7 +60,11 @@ class Tradutor {
     private static Instant instante(JsonNode campo) throws LinhaInvalida {
         try {
             // Em milissegundos, como no banco: hora fora do que ele guarda é recusada já aqui.
-            return Instant.ofEpochMilli(Instant.parse(campo.asString("")).toEpochMilli());
+            Instant instante = Instant.ofEpochMilli(Instant.parse(campo.asString("")).toEpochMilli());
+            // As páginas só conhecem dias com ano de quatro algarismos, contados no fuso do computador.
+            int ano = instante.atZone(ZoneId.systemDefault()).getYear();
+            exige(ano >= 1 && ano <= ULTIMO_ANO);
+            return instante;
         } catch (DateTimeException | ArithmeticException e) {
             throw new LinhaInvalida(e);
         }
