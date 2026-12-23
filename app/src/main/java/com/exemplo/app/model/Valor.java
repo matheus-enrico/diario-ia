@@ -16,32 +16,46 @@ final class Valor {
     /** "&nome=", ";User Id=" ou ",nome:": o que vem depois do separador é outro campo. */
     private static final Pattern OUTRO_CAMPO = Pattern.compile("[&;,][\\w.-]{1,40}+=[^=\\s]|;[\\w .-]{1,40}+=[^=\\s]"
             + "|,[\\w.-]{1,40}+:|,[\"'\\\\]");
-    /** Uma palavra de comando e mais alguma coisa: "rm -rf". Com um texto só, "ab;cd", é mais seguro esconder tudo. */
-    private static final Pattern OUTRO_COMANDO = Pattern.compile("[&;|][a-z./_-]{1,60}+\\d?+[ \\t]++\\S");
+    /**
+     * Um comando conhecido, ou o caminho de um programa, e mais alguma coisa: ";rm -rf". Em ";xy ls" não dá para saber se
+     * "xy" é um comando ou o fim da senha, e é mais seguro esconder.
+     */
+    private static final Pattern OUTRO_COMANDO = Pattern.compile("[&;|](?:(?:cd|ls|rm|cp|mv|ln|sh|bash|zsh|echo|printf|cat|tee|tail|head"
+            + "|grep|rg|sed|awk|sort|uniq|wc|tr|cut|xargs|find|mkdir|rmdir|touch|chmod|chown|export|source|env|exec|eval|exit|set|unset"
+            + "|test|sleep|time|kill|sudo|git|mvn|mvnw|gradle|java|javac|npm|npx|pnpm|yarn|node|deno|bun|python|pip|uv|ruby|cargo|rustc"
+            + "|go|make|cmake|dotnet|docker|podman|kubectl|helm|terraform|aws|curl|wget|ssh|scp|rsync|psql|mysql|sqlite|redis-cli"
+            + "|mongosh|tar|unzip|zip|jq|open|code|systemctl|apt|brew)[\\d.]{0,5}+|(?:\\.{1,2}|~|/usr|/bin|/opt)/[\\w./-]{1,100}+)"
+            + "[ \\t]++[^\\s;&|]");
+    /** Um objeto não é o valor: os segredos de dentro têm nome próprio. Em "{!@#x", a chave faz parte da senha. */
+    private static final Pattern OBJETO = Pattern.compile(
+            "\\{(?:\\s|$|}(?![\\p{L}\\p{N}])|\\\\*+[\"'`][^\"'`\\n]{0,200}+[\"'`]\\s{0,20}+:)");
 
     private final String texto;
     private final boolean caminho;
+    private final Listas listas;
 
     Valor(String texto, boolean caminho) {
         this.texto = texto;
         this.caminho = caminho;
+        this.listas = new Listas(texto, this);
     }
 
-    /** @param noTerminal se o valor está onde o terminal o leria, e um separador pode começar outro comando */
-    Faixa le(int inicio, boolean noTerminal) {
+    Faixa le(int inicio) {
         int barras = barras(inicio);
         char primeira = letra(inicio + barras);
         if (aspas(primeira)) {
-            return entreAspas(inicio + barras + 1, primeira, barras, noTerminal);
+            return entreAspas(inicio + barras + 1, primeira, barras);
         }
-        if (primeira == '[' && aspas(letra(espacos(inicio + 1)))) {
-            int fecha = texto.indexOf(']', inicio, limite(inicio));
-            return new Faixa(inicio, fecha < 0 ? fimDaLinha(inicio) : fecha + 1);
-        }
-        if (primeira == '{' && !Character.isLetterOrDigit(letra(inicio + 1))) {
+        if (comeca(OBJETO, inicio)) {
             return new Faixa(inicio, inicio);
         }
-        return new Faixa(inicio, semAspas(inicio, inicio, noTerminal));
+        int fimDaLista = listas.fim(inicio);
+        if (fimDaLista < 0) {
+            return new Faixa(inicio, semAspas(inicio, inicio));
+        }
+        // Depois da lista, letras grudadas ainda são do mesmo valor.
+        boolean continua = Character.isLetterOrDigit(letra(fimDaLista));
+        return new Faixa(inicio, continua ? semAspas(inicio, fimDaLista) : fimDaLista);
     }
 
     char letra(int posicao) {
@@ -69,22 +83,34 @@ final class Valor {
         return i - inicio;
     }
 
-    private Faixa entreAspas(int inicio, char aspas, int barras, boolean noTerminal) {
+    private Faixa entreAspas(int inicio, char aspas, int barras) {
         int fecha = fechamento(inicio, aspas, barras);
         if (fecha < 0) {
             return new Faixa(inicio, fimDaLinha(inicio));
         }
         int depois = fecha + barras(fecha) + 1;
         // O terminal junta o que vem grudado: "abc"def é um valor só.
-        boolean continua = Character.isLetterOrDigit(letra(depois)) || aspas(letra(depois));
-        return new Faixa(inicio, continua ? semAspas(inicio, depois, noTerminal) : fecha);
+        int fim = continua(depois, barras) ? semAspas(inicio, depois) : fecha;
+        return new Faixa(inicio, fim > depois ? fim : fecha);
+    }
+
+    private boolean continua(int i, int barrasDaAbertura) {
+        char letra = letra(i);
+        if (letra == '\\') {
+            // 'a'\''b' é como o terminal põe aspas simples dentro de aspas simples.
+            return barrasDaAbertura == 0 && aspas(letra(i + 1));
+        }
+        if (letra == '.' || letra == ':') {
+            return Character.isLetterOrDigit(letra(i + 1));
+        }
+        return !Character.isWhitespace(letra) && (SEPARADORES + ")]}>").indexOf(letra) < 0;
     }
 
     /**
      * A posição das aspas que fecham, contando as barras delas, ou -1. Aspas com mais barras do que as de abertura fazem
      * parte do valor.
      */
-    private int fechamento(int inicio, char aspas, int barrasDaAbertura) {
+    int fechamento(int inicio, char aspas, int barrasDaAbertura) {
         int limite = limite(inicio);
         int i = inicio;
         while (i < limite) {
@@ -104,14 +130,14 @@ final class Valor {
         return Math.min(texto.length(), inicio + MAIOR);
     }
 
-    private int fimDaLinha(int inicio) {
+    int fimDaLinha(int inicio) {
         int fim = texto.indexOf('\n', inicio);
         return fim < 0 ? texto.length() : fim;
     }
 
-    private int semAspas(int inicio, int aPartirDe, boolean noTerminal) {
+    private int semAspas(int inicio, int aPartirDe) {
         int fim = aPartirDe;
-        while (!termina(fim, noTerminal)) {
+        while (!termina(fim)) {
             fim = Math.min(avanca(fim), texto.length());
         }
         while (fim > inicio && PONTUACAO.indexOf(letra(fim - 1)) >= 0) {
@@ -120,17 +146,23 @@ final class Valor {
         return fim;
     }
 
-    private boolean termina(int i, boolean noTerminal) {
+    private boolean termina(int i) {
         char letra = letra(i);
-        return Character.isWhitespace(letra) || caminho && letra == '/'
-                || SEPARADORES.indexOf(letra) >= 0 && separa(i, noTerminal);
+        return Character.isWhitespace(letra) || caminho && letra == '/' || fechaTextoDeFora(i)
+                || SEPARADORES.indexOf(letra) >= 0 && separa(i);
+    }
+
+    /** Em {@code echo "senha=x";ls}, as aspas abriram antes do valor, e o separador é do terminal. */
+    private boolean fechaTextoDeFora(int i) {
+        int aspas = letra(i) == '\\' ? i + 1 : i;
+        return aspas(letra(aspas)) && letra(aspas + 1) != '\n' && SEPARADORES.indexOf(letra(aspas + 1)) >= 0;
     }
 
     /** Um separador no meio de letras pode ser parte da senha: "ab;cd". */
-    private boolean separa(int i, boolean noTerminal) {
+    private boolean separa(int i) {
         char seguinte = letra(i + 1);
         return Character.isWhitespace(seguinte) || seguinte == letra(i) || comeca(OUTRO_CAMPO, i)
-                || noTerminal && comeca(OUTRO_COMANDO, i);
+                || comeca(OUTRO_COMANDO, i);
     }
 
     private boolean comeca(Pattern padrao, int i) {

@@ -1,0 +1,76 @@
+package com.exemplo.app.model;
+
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+/** Textos de 4 MB feitos para travar: o tempo tem de crescer com o tamanho, e não com o quadrado dele. */
+class MascaraHostilTests {
+
+    private static final int QUATRO_MB = 4 * 1024 * 1024;
+    private static final Duration LIMITE = Duration.ofSeconds(5);
+
+    /** Cada começo que algum padrão aceita. */
+    private static final List<String> COMECOS = List.of("senha", "password", "passwd", "pwd", "secret", "token", "api_key", "api-key",
+            "apikey", "access_key", "private_key", "client_secret", "credential",
+            "--senha", "authorization", "authorization: bearer", "authorization: basic", "curl", "curl -u", "curl -uana:",
+            "docker", "podman", "-u", "--user", "--proxy-user", "://", ":/", "://a:",
+            "ghp_", "github_pat_", "glpat-", "xoxb-", "AKIA", "AIza", "sk-", "npm_", "eyJ", "eyJa.", "-----BEGIN ", "-----END ",
+            "-----BEGIN PRIVATE" + " KEY-----");
+    /** O que os padrões procuram logo depois de um começo. */
+    private static final List<String> CONTINUACOES = List.of(
+            "", ".", "/", " ", "=", ":", ": ", "-", ";", "=\"", "=\\\"", "\":", "=[", "=[\"",
+            "={", "={\"", "[", "a1a1a1a1", "@", "\\", "\n", ",\"", ".a=", ":a ");
+
+    @Test
+    void mascaraAguentaTextoHostil() {
+        List<String> hostis = new ArrayList<>();
+        for (int i = 0; i < COMECOS.size(); i++) {
+            hostis.add(COMECOS.get(i));
+            hostis.add(COMECOS.get(i) + ".");
+            hostis.add(COMECOS.get(i) + "/");
+        }
+        // Os nomes passam todos pelo mesmo caminho: um de cada tipo basta para as outras continuações.
+        for (String comeco : List.of("pwd", "authorization", "curl -u")) {
+            CONTINUACOES.forEach(continuacao -> hostis.add(comeco + continuacao));
+        }
+        hostis.addAll(List.of(
+                "a", "\\", "\"", "'", ";", "&a", ";a.", " ", "=", "a1a1a1a1", "\n", "\";", "pwd='\\", "pwd:[a ", "pwd=a\";",
+                "--pwd ", "--pwd \"", "--pwd\",\"", "pwd=['\"]\n", "pwd=[\"a\" ",
+                "pwd=[\n", "pwd: [[\"", "/-u", "docker;curl ", "curl;docker ", "curl '; docker "));
+        hostis.parallelStream().forEach(pedaco -> confere(pedaco, pedaco.repeat(QUATRO_MB / pedaco.length())));
+        List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "]", ",", "a\n", "&rm ", "{\"").parallelStream().forEach(pedaco -> {
+            String resto = pedaco.repeat(QUATRO_MB / pedaco.length());
+            for (String comeco : List.of("senha=", "senha=\"", "senha: [\"", "\"senha=")) {
+                confere(comeco + pedaco, comeco + resto);
+            }
+        });
+    }
+
+    @Test
+    void mascaraAguentaAspasERepeticoesFeitasParaTravar() {
+        confere("aspas cada vez mais fundas", IntStream.range(1, 2800)
+                .mapToObj(i -> "senha=" + "\\".repeat(i) + "\"\n").collect(Collectors.joining()));
+        // Cinquenta segredos quase iguais ao texto inteiro: a pior busca de repetições.
+        confere("repetições", IntStream.range(10, 60).mapToObj(i -> "token=" + "a".repeat(20_000) + i + " ")
+                .collect(Collectors.joining()) + "a".repeat(QUATRO_MB - 50 * 20_010));
+    }
+
+    /** O fim, lá longe, serve a todos os começos: cada um não pode procurar por ele de novo. */
+    @Test
+    void mascaraAguentaUmFimSoParaMuitosComecos() {
+        String fim = "@\"'`]} -----END PRIVATE" + " KEY-----";
+        List.of("://a:", "://a:b", "://:1", "pwd=[\"", "pwd=[a", "pwd={\"", "pwd=\"\n", "pwd=\\\"\n", "curl -u \"a", "/-u", "/-uana",
+                "curl(docker ", "pwd.", "authorization.").parallelStream()
+                .forEach(pedaco -> confere(pedaco, "curl " + pedaco.repeat(QUATRO_MB / pedaco.length()) + fim));
+    }
+
+    private static void confere(String nome, String texto) {
+        assertTimeoutPreemptively(LIMITE, () -> TextoSeguro.de(new TextoCru(texto)), nome);
+    }
+}

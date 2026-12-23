@@ -15,17 +15,23 @@ final class Mascara {
     // A primeira letra vem antes, sozinha, porque recusa quase todo o texto sem tentar nome por nome.
     private static final Pattern NOME = Pattern.compile("(?=[aAcCpPsStT])(?:senha|password|passwd|pwd|secret|token|api[_-]?key"
             + "|(?:access|private)[_-]?key|credential)[\\p{L}\\p{N}_-]*+", Pattern.CASE_INSENSITIVE);
-    private static final Pattern RESTO_DO_NOME = Pattern.compile("\\.[\\w.-]*+");
+    private static final Pattern PONTO_NO_NOME = Pattern.compile("\\.[\\p{L}\\p{N}_.-]*+");
+    private static final Pattern INDICE = Pattern.compile("\\[[\\p{L}\\p{N}_.-]{1,60}+]");
+    /** "Token.java:12" ou "Token.java:[12,5]": o que vem depois dos dois-pontos é a linha do arquivo. */
+    private static final Pattern LINHA_DE_ARQUIVO = Pattern.compile("(?<=\\.(?:java|kt|kts|groovy|scala|js|jsx|mjs|cjs|ts|tsx|vue|py|rb"
+            + "|go|rs|php|cs|c|h|cc|cpp|hpp|swift|dart|html|css|scss|json|yml|yaml|xml|toml|properties|md|txt|sql|sh|log|csv)):"
+            + "\\[?+\\d{1,6}+(?![\\p{L}\\p{N}_])");
     private static final Pattern OPCAO_SEM_SEGREDO = Pattern.compile("(?:stdin|file|path|env)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern OPCAO = Pattern.compile("--?[A-Za-z][\\w-]*+(?:=|\\s|$)");
+    /** O que separa dois textos de uma lista: {@code "--senha", "x"}. */
+    private static final Pattern ENTRE_ITENS = Pattern.compile("\\\\*+[\"'`]\\s*+,\\s*+(?=\\\\*+[\"'`])");
+    private static final Pattern OPCAO_NA_LISTA = Pattern.compile(
+            "\\\\*+[\"'`]-(?:-[A-Za-z][\\w-]*+(?:=|\\\\*+[\"'`])|[A-Za-z]\\\\*+[\"'`])");
     private static final Pattern AUTORIZACAO = Pattern.compile("authorization", Pattern.CASE_INSENSITIVE);
     private static final Pattern ESQUEMA = Pattern.compile("\\\\*+[\"'`]?+(?:bearer|basic|token|apikey|negotiate)[ \\t]++",
             Pattern.CASE_INSENSITIVE);
     /** Com uma barra só também: é como o endereço fica quando chega no lugar de um caminho de arquivo. */
     private static final Pattern PESSOA_NO_ENDERECO = Pattern.compile(":/{1,2}+[^\\s/:@?#\"'`<>]*+:");
-    /** Só a senha do curl: em "docker run -u 1000:1000" não há segredo. */
-    private static final Pattern PESSOA_DO_CURL = Pattern.compile("(?=[-cdp])(?<![^\\s;&|(/\"'`])(?:(curl|docker|podman)(?=\\s)"
-            + "|(?:-[a-tv-zA-TV-Z]*+[uU]|--(?:proxy-)?+user(?=[\\s=]))[ \\t=]*+[\"']?+[^\\s:\"']*+:)");
     private static final Pattern CHAVE_CONHECIDA = Pattern.compile("gh[oprsu]_[A-Za-z0-9_]++|github_pat_\\w++"
             + "|glpat-[\\w-]++|xox[bp]-[\\w-]++|AKIA[0-9A-Z]{4,}+|AIza[\\w-]{4,}+");
     private static final Pattern TALVEZ_CHAVE = Pattern.compile(
@@ -50,7 +56,7 @@ final class Mascara {
         mascara.marcaNomes();
         mascara.marcaAutorizacao();
         mascara.marcaSenhasEmEnderecos();
-        mascara.marcaSenhasDoCurl();
+        new SenhasDoCurl(mascara.texto, mascara.valor).marca(mascara.marcas);
         mascara.marcaChaves();
         mascara.marcas.marcaRepeticoes();
         return mascara.marcas.aplica();
@@ -73,36 +79,49 @@ final class Mascara {
         Matcher nome = NOME.matcher(texto);
         int i = 0;
         while (nome.find(i)) {
-            Faixa segredo = depoisDoSinal(nome.end(), true);
+            // Sem valor depois de "a.b.c", também não há depois de "b.c": seguir do fim evita ler tudo de novo.
+            i = fimDoNome(nome.end());
+            Faixa segredo = depoisDoSinal(nome.end(), i);
             if (segredo == null) {
-                segredo = depoisDaOpcao(nome);
+                segredo = depoisDaOpcao(nome.start(), i);
             }
             marcas.marca(segredo);
-            i = Math.max(nome.end(), segredo.fim());
+            i = Math.max(i, segredo.fim());
         }
+    }
+
+    /** Em "token.github" e "senha.banco.producao", o nome vai até o último pedaço. */
+    private int fimDoNome(int inicio) {
+        Matcher resto = PONTO_NO_NOME.matcher(texto).region(inicio, texto.length());
+        return resto.lookingAt() ? resto.end() : inicio;
     }
 
     /** O valor depois de "=" ou ":", ou nulo se não houver sinal. */
-    private Faixa depoisDoSinal(int fimDoNome, boolean podeSerDoTerminal) {
-        Matcher resto = RESTO_DO_NOME.matcher(texto).region(fimDoNome, texto.length());
-        // Em "Token.java:12" o que vem depois dos dois-pontos não é valor; em "token.github=x", é.
-        boolean comPonto = resto.lookingAt();
-        int fechado = depoisDasAspas(comPonto ? resto.end() : fimDoNome);
+    private Faixa depoisDoSinal(int ponto, int fimDoNome) {
+        if (fimDoNome > ponto && comeca(LINHA_DE_ARQUIVO, fimDoNome)) {
+            return null;
+        }
+        Matcher indice = INDICE.matcher(texto).region(fimDoNome, texto.length());
+        int nome = indice.lookingAt() ? indice.end() : fimDoNome;
+        int fechado = depoisDasAspas(nome);
         int sinal = valor.espacos(fechado);
-        int depois = pulaSinal(sinal, !comPonto);
+        int depois = pulaSinal(sinal);
         if (depois == sinal) {
             return null;
         }
-        // Em JSON, o valor pode vir na linha de baixo.
-        int inicio = fechado > fimDoNome ? pulaLinhas(depois) : valor.espacos(depois);
-        boolean doTerminal = podeSerDoTerminal && sinal == fechado && inicio == depois && valor.letra(sinal) == '=';
-        return valor.le(inicio, doTerminal);
+        // Em JSON, o valor pode vir na linha de baixo. Em "token=" seguido de outra linha, ela já é outro comando.
+        boolean json = fechado > nome && (valor.letra(sinal) == ':' || valor.letra(depois - 1) == '>');
+        return valor.le(json ? pulaLinhas(depois) : valor.espacos(depois));
+    }
+
+    private boolean comeca(Pattern padrao, int inicio) {
+        return padrao.matcher(texto).region(inicio, texto.length()).useTransparentBounds(true).lookingAt();
     }
 
     /** Pula "=", ":", ":=", "==" ou "=>". Sem sinal, devolve a mesma posição. */
-    private int pulaSinal(int sinal, boolean aceitaDoisPontos) {
+    private int pulaSinal(int sinal) {
         int i = sinal;
-        if (aceitaDoisPontos && valor.letra(i) == ':' && valor.letra(i + 1) != ':') {
+        if (valor.letra(i) == ':' && valor.letra(i + 1) != ':') {
             i++;
         }
         while (valor.letra(i) == '=') {
@@ -129,34 +148,45 @@ final class Mascara {
     }
 
     /** O valor em "--password x". Vazio se não for uma opção com valor. */
-    private Faixa depoisDaOpcao(Matcher nome) {
-        Faixa nada = new Faixa(nome.end(), nome.end());
-        int comeco = nome.start();
-        while (Character.isLetterOrDigit(valor.letra(comeco - 1)) || "_-".indexOf(valor.letra(comeco - 1)) >= 0) {
+    private Faixa depoisDaOpcao(int inicioDoNome, int fimDoNome) {
+        Faixa nada = new Faixa(fimDoNome, fimDoNome);
+        int comeco = inicioDoNome;
+        while (Character.isLetterOrDigit(valor.letra(comeco - 1)) || "_-.".indexOf(valor.letra(comeco - 1)) >= 0) {
             comeco--;
         }
-        int inicio = valor.espacos(nome.end());
-        boolean temValor = texto.startsWith("--", comeco) && inicio > nome.end()
-                && !OPCAO_SEM_SEGREDO.matcher(nome.group()).find()
-                && !OPCAO.matcher(texto).region(inicio, texto.length()).lookingAt();
-        return temValor ? valor.le(inicio, true) : nada;
+        if (!texto.startsWith("--", comeco) || OPCAO_SEM_SEGREDO.matcher(texto).region(inicioDoNome, fimDoNome).find()) {
+            return nada;
+        }
+        Matcher entreItens = ENTRE_ITENS.matcher(texto).region(fimDoNome, texto.length());
+        if (entreItens.lookingAt()) {
+            return comeca(OPCAO_NA_LISTA, entreItens.end()) ? nada : valor.le(entreItens.end());
+        }
+        int inicio = valor.espacos(fimDoNome);
+        return inicio == fimDoNome || comeca(OPCAO, inicio) ? nada : valor.le(inicio);
     }
 
     private void marcaAutorizacao() {
         Matcher nome = AUTORIZACAO.matcher(texto);
-        Matcher esquema = ESQUEMA.matcher(texto);
         int i = 0;
         while (nome.find(i)) {
-            i = nome.end();
-            Faixa segredo = depoisDoSinal(i, false);
+            i = fimDoNome(nome.end());
+            Faixa segredo = depoisDoSinal(nome.end(), i);
             if (segredo != null) {
-                // Entre aspas, a faixa começa depois delas e já vai até o fim.
-                boolean comEsquema = esquema.region(segredo.inicio(), texto.length()).lookingAt();
-                Faixa credencial = comEsquema ? valor.le(esquema.end(), false) : segredo;
+                Faixa credencial = semEsquema(segredo);
                 marcas.marca(credencial);
                 i = Math.max(i, credencial.fim());
             }
         }
+    }
+
+    /** Em "Bearer x", só o "x" é segredo. */
+    private Faixa semEsquema(Faixa segredo) {
+        Matcher esquema = ESQUEMA.matcher(texto).region(segredo.inicio(), texto.length());
+        if (!esquema.lookingAt()) {
+            return segredo;
+        }
+        boolean entreAspas = Valor.aspas(valor.letra(segredo.inicio() - 1));
+        return entreAspas ? new Faixa(esquema.end(), segredo.fim()) : valor.le(esquema.end());
     }
 
     private void marcaSenhasEmEnderecos() {
@@ -174,7 +204,9 @@ final class Mascara {
                     fimDoEndereco++;
                 }
             }
-            marcas.marca(new Faixa(i, fimDaSenha(i, ultimaArroba)));
+            Faixa senha = new Faixa(i, fimDaSenha(i, ultimaArroba));
+            marcas.marca(senha);
+            i = Math.max(i, senha.fim());
         }
     }
 
@@ -182,46 +214,17 @@ final class Mascara {
         return Character.isWhitespace(letra) || Valor.aspas(letra) || letra == '<' || letra == '>';
     }
 
-    /** Em "servidor:8080/a@b" o que vem depois dos dois-pontos é a porta, e não uma senha. */
+    /**
+     * Em "servidor:8080/a@b" o que vem depois dos dois-pontos é a porta, e não uma senha. Fora isso, a senha vai até a última
+     * arroba, porque pode ter arroba e barra.
+     */
     private int fimDaSenha(int inicio, int ultimaArroba) {
         int i = inicio;
-        int arroba = -1;
-        boolean porta = true;
-        while (i < ultimaArroba + 1 && "/?#".indexOf(valor.letra(i)) < 0) {
-            arroba = valor.letra(i) == '@' ? i : arroba;
-            porta &= Character.isDigit(valor.letra(i));
+        while (Character.isDigit(valor.letra(i))) {
             i++;
         }
-        if (arroba >= 0) {
-            return arroba;
-        }
+        boolean porta = "/?#".indexOf(valor.letra(i)) >= 0;
         return porta ? inicio : ultimaArroba;
-    }
-
-    private void marcaSenhasDoCurl() {
-        Matcher achado = PESSOA_DO_CURL.matcher(texto);
-        boolean noCurl = false;
-        int i = 0;
-        while (achado.find(i)) {
-            i = achado.end();
-            if (achado.group(1) != null) {
-                noCurl = "curl".equals(achado.group(1));
-            } else if (noCurl) {
-                Faixa segredo = senhaDoCurl(achado);
-                marcas.marca(segredo);
-                i = Math.max(i, segredo.fim());
-            }
-        }
-    }
-
-    /** Em 'ana:minha senha', as aspas abrem antes do nome da pessoa. */
-    private Faixa senhaDoCurl(Matcher achado) {
-        for (int i = achado.start(); i < achado.end(); i++) {
-            if (Valor.aspas(valor.letra(i))) {
-                return new Faixa(achado.end(), Math.max(achado.end(), valor.le(i, true).fim()));
-            }
-        }
-        return valor.le(achado.end(), true);
     }
 
     private void marcaChaves() {

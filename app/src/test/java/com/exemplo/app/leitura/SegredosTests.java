@@ -16,6 +16,8 @@ import java.util.Random;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
@@ -82,6 +84,25 @@ class SegredosTests extends TesteDoDiario {
             assertThat(saidas.contains(segredos.get(i)) || saidas.contains(segredos.get(i).toUpperCase()))
                     .as("semente %d, linha %s", semente, linhas.get(i)).isFalse();
         }
+    }
+
+    /** Comandos em que a revisão de segurança achou vazamento. */
+    @ParameterizedTest
+    @ValueSource(strings = {"echo '{\"token.github\": \"V\"}'", "echo 'password.prod: V'",
+            "curl -d \"usa docker para subir\" -u ana:V https://api.exemplo", "sh -c \"curl -u \\\"ana:V\\\" https://api.exemplo\"",
+            "cat <<'EOF'\n{\n  \"tokens\": [\n    \"V\"\n  ]\n}\nEOF", "echo '{\"tokens\": [\"a]b\", \"V\"]}'",
+            "DB_PASSWORD={!@#V} npm start"})
+    void segredoEmComandoNaoChegaAoBancoNemAPagina(String comando) throws Exception {
+        String segredo = "Inventado" + "91abc";
+        escreve("s1.jsonl", uso("s1", LOJA, HORA, "toolu_1", "Bash", "command", comando.replace("V", segredo)));
+
+        rodada.executa();
+
+        assertThat(banco.sql("SELECT detalhe FROM acao").query(String.class).single()).contains("[OCULTO]");
+        for (Path arquivo : arquivosDoBanco()) {
+            assertThat(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1).contains(segredo)).isFalse();
+        }
+        assertThat(paginas()).noneMatch(pagina -> pagina.contains(segredo));
     }
 
     @Test
