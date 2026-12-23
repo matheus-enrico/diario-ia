@@ -77,8 +77,7 @@ final class Nomes {
 
     private Faixa segredo(Matcher nome) {
         int palavra = comecoDaPalavra(nome.start());
-        boolean opcao = valor.letra(palavra) == '-' && valor.comeca(VALOR_DEPOIS_DO_ESPACO, nome.end());
-        int sinal = opcao ? -1 : valor.fim(SINAL, nome.end());
+        int sinal = sinal(palavra, nome.end());
         boolean credencial = nome.group("credencial") != null;
         if (credencial && valor.comeca(CREDENCIAL_SEPARADA, nome.end())) {
             return Faixa.TUDO;
@@ -95,6 +94,12 @@ final class Nomes {
         }
         Faixa segredo = credencial ? semEsquema(palavra, inicio) : valor.le(palavra, inicio);
         return declaracao.continua(sinal, segredo) ? Faixa.TUDO : segredo;
+    }
+
+    /** Onde termina o sinal, ou -1 se não há um. */
+    private int sinal(int palavra, int fimDoNome) {
+        boolean opcao = valor.letra(palavra) == '-' && valor.comeca(VALOR_DEPOIS_DO_ESPACO, fimDoNome);
+        return opcao ? -1 : valor.fim(SINAL, fimDoNome);
     }
 
     private int comecoDaPalavra(int inicio) {
