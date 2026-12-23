@@ -32,6 +32,18 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
@@ -55,6 +67,15 @@
                 <configuration>
                     <!-- O log dos testes vai para target/surefire-reports, e não para a conversa dos agentes. -->
                     <redirectTestOutputToFile>true</redirectTestOutputToFile>
+                    <!-- Casa de mentira: um teste que esqueça a configuração não alcança ~/.claude nem ~/.diario. -->
+                    <systemPropertyVariables>
+                        <user.home>${project.build.directory}/casa</user.home>
+                    </systemPropertyVariables>
+                    <excludedEnvironmentVariables>
+                        <excludedEnvironmentVariable>PASTA_ENTRADA</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>SQLITE_ARQUIVO</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>SERVER_PORT</excludedEnvironmentVariable>
+                    </excludedEnvironmentVariables>
                 </configuration>
             </plugin>
             <plugin>

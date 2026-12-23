@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Diário da IA</title>
+</head>
+<body>
+<main>
+    <h1>Diário da IA</h1>
+    <p th:if="${projetos.isEmpty()}">Nenhuma ação encontrada nos registros.</p>
+    <ul th:unless="${projetos.isEmpty()}">
+        <li th:each="projeto : ${projetos}">
+            <strong class="projeto" th:text="${projeto.nome()}"></strong>
+            <span class="caminho" th:if="${projeto.caminho() != null}" th:text="${projeto.caminho()}"></span>
+            <span class="total" th:text="${projeto.total()}"></span>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

@@ -36,3 +36,9 @@ Dúvida: como saber se algo está fora do projeto quando o caminho foi mascarado
 - No log, a mensagem de qualquer biblioteca é trocada por um aviso fixo com a classe do erro, porque ela pode trazer conteúdo de registro. Em troca, investigar um defeito de biblioteca fica mais difícil.
 - Quebra de linha depois do teste esconde o resultado, como `;`.
 - Dia só com leituras não é "dia sem ações": a página diz que a IA só leu arquivos.
+
+### `cwd` só de linhas `user` e `assistant`; no empate de horário, a menor chave (#3)
+Dúvida: de que linhas tirar a pasta da sessão, e o que fazer quando duas têm a mesma hora. Escolha: só dos dois tipos que o SPEC descreve; no empate, a menor chave da pasta. Motivo: o SPEC manda ignorar os outros tipos, e o desempate dá o mesmo diário em qualquer ordem de leitura. Alternativa: a primeira lida, que dependeria da ordem. Fácil de desfazer: só para registros ainda não lidos.
+
+### Sugestões da revisão da #3 viraram critérios da #4 e da #7 (#3)
+Dúvida: devolver já ao DEV ou deixar para depois. Escolha: deixar para as issues que mexem nesses pontos. São o nome "Diário de IA" na página, `content` que não é texto nem lista, segredo em nome de arquivo no log e valor com aspas escapadas. Nenhuma quebra critério da #3. Fácil de desfazer: sim.
