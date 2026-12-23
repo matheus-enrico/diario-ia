@@ -5,6 +5,7 @@ import static com.exemplo.app.Linhas.comBlocos;
 import static com.exemplo.app.Linhas.criou;
 import static com.exemplo.app.Linhas.deuCerto;
 import static com.exemplo.app.Linhas.falhou;
+import static com.exemplo.app.Linhas.mensagem;
 import static com.exemplo.app.Linhas.recusada;
 import static com.exemplo.app.Linhas.retorno;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +41,25 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             Sorteio sorteio = new Sorteio(new Random(semente));
             leEmPedacos(sorteio);
             assertThat(acoesNosDetalhes()).as("semente %d", semente).isEqualTo(sorteio.esperado());
+            assertThat(mensagensGuardadas()).as("semente %d", semente).isEqualTo(sorteio.mensagens);
+            for (String texto : sorteio.mensagens.values()) {
+                PaginaLida achadas = busca("texto", texto.substring(texto.lastIndexOf(' ') + 1));
+                assertThat(achadas.textos("trecho")).as("semente %d", semente)
+                        .containsExactly(texto.substring(texto.indexOf(' ') + 1));
+                assertThat(achadas.textos("autor")).as("semente %d", semente)
+                        .containsExactly(texto.startsWith("ia ") ? "IA" : "Pessoa");
+            }
         }
+    }
+
+    /** Cada código com o autor e o texto: "m3" e "ia olá única3". */
+    private Map<String, String> mensagensGuardadas() {
+        Map<String, String> mensagens = new TreeMap<>();
+        banco.sql("SELECT codigo, autor || ' ' || texto AS texto FROM mensagem")
+                .query(linha -> {
+                    mensagens.put(linha.getString("codigo"), linha.getString("texto"));
+                });
+        return mensagens;
     }
 
     /** Cada projeto com todas as ações que contam, "/x/a1: 14:30 criou sucesso", e as que não: "fora: 14:30 leu /x/a1 não executada". */
@@ -91,6 +110,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
         private final List<List<String>> arquivos = new ArrayList<>();
         private final Map<String, List<String>> esperado = new TreeMap<>();
         private final List<String> mostradas = new ArrayList<>();
+        private final Map<String, String> mensagens = new TreeMap<>();
         private int acoes;
 
         Sorteio(Random acaso) {
@@ -119,6 +139,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             String pasta = "/home/ana/" + projeto;
             int caso = acaso.nextInt(4);
             mostradas.clear();
+            sorteiaMensagens(sessao);
             int dono = 100 + acaso.nextInt(100);
             if (caso == 0) {
                 projeto = "pasta desconhecida";
@@ -135,6 +156,17 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                 engana(quantos(), 0, (enganosa, hora) -> daIa(sessao, enganosa, hora, true));
             }
             esperado.computeIfAbsent(projeto, novo -> new ArrayList<>()).addAll(mostradas);
+        }
+
+        /** Sem pasta: não mudam o projeto da sessão. A última palavra de cada uma não se repete em nenhuma outra. */
+        private void sorteiaMensagens(String sessao) {
+            for (int i = quantos(); i > 0; i--) {
+                String codigo = "m" + mensagens.size();
+                boolean daIa = acaso.nextBoolean();
+                String texto = "olá, situação única" + mensagens.size();
+                mensagens.put(codigo, (daIa ? "ia " : "pessoa ") + texto);
+                espalha(mensagem(daIa ? "assistant" : "user", sessao, null, hora(acaso.nextInt(300)), codigo, texto));
+            }
         }
 
         private int quantos() {

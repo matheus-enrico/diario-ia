@@ -44,7 +44,8 @@ class Tradutor {
                 raiz.path("isSidechain").asBoolean(false),
                 pasta,
                 daIa ? TradutorDeUsos.usos(conteudo, pasta) : List.of(),
-                daIa ? List.of() : TradutorDeRetornos.retornos(conteudo, raiz.path("toolUseResult"))));
+                daIa ? List.of() : TradutorDeRetornos.retornos(conteudo, raiz.path("toolUseResult")),
+                daIa ? TradutorDeFalas.daIa(raiz) : TradutorDeFalas.daPessoa(raiz)));
     }
 
     private static JsonNode json(byte[] linha) throws LinhaInvalida {

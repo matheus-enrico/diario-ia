@@ -1,6 +1,7 @@
 package com.exemplo.app.config;
 
 import static com.exemplo.app.Linhas.acoes;
+import static com.exemplo.app.Linhas.mensagem;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.exemplo.app.AppApplication;
@@ -33,7 +34,8 @@ class LogTests {
                 "isto nao e json " + marca,
                 "{\"type\":\"assistant\",\"sessionId\":\"" + marca + " torta\"}",
                 "{\"type\":\"" + marca + "\"}",
-                acoes(marca, "/home/ana/" + marca, "2026-12-23T14:30:00.000Z", "toolu_" + marca)) + "\n");
+                acoes(marca, "/home/ana/" + marca, "2026-12-23T14:30:00.000Z", "toolu_" + marca),
+                mensagem("user", marca, "/home/ana/" + marca, "2026-12-23T14:30:00.000Z", "u" + marca, "oi " + marca)) + "\n");
         Path saida = lugar.resolve("saida.log");
         int porta = portaLivre();
 
@@ -51,6 +53,9 @@ class LogTests {
             assertThat(pede(porta, "GET", "/detalhes?dia=2026-12-23&projeto=2&linha=outros")).isEqualTo(200);
             assertThat(pede(porta, "GET", "/detalhes?dia=2026-12-23&projeto=" + marca + "&linha=outros")).isEqualTo(404);
             assertThat(pede(porta, "GET", "/detalhes?dia=2026-12-23&projeto=2&linha=" + marca)).isEqualTo(404);
+            assertThat(pede(porta, "GET", "/busca?texto=" + marca)).isEqualTo(200);
+            assertThat(pede(porta, "GET", "/busca?texto=x&de=" + marca)).isEqualTo(400);
+            assertThat(pede(porta, "GET", "/busca?texto=x&projeto=" + marca)).isEqualTo(404);
             assertThat(pede(porta, "GET", "/" + marca)).isEqualTo(404);
             assertThat(pede(porta, "POST", "/?x=" + marca)).isEqualTo(405);
             assertThat(pede(porta, "GET", "/teste/quebrada?texto=" + marca)).isEqualTo(500);

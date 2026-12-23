@@ -1,9 +1,11 @@
 package com.exemplo.app.controller.dto;
 
+import com.exemplo.app.model.Autor;
 import com.exemplo.app.model.Resultado;
 import com.exemplo.app.model.Tipo;
 import java.text.BreakIterator;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -13,6 +15,7 @@ final class Textos {
 
     private static final Locale BRASIL = Locale.of("pt", "BR");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' uuuu", BRASIL);
+    private static final DateTimeFormatter QUANDO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' uuuu, HH:mm", BRASIL);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm", BRASIL);
 
     private static final int MAIS_LETRAS = 300;
@@ -26,6 +29,17 @@ final class Textos {
 
     static String hora(LocalTime hora) {
         return HORA.format(hora);
+    }
+
+    static String quando(LocalDateTime momento) {
+        return QUANDO.format(momento);
+    }
+
+    static String autor(Autor autor) {
+        return switch (autor) {
+            case PESSOA -> "Pessoa";
+            case IA -> "IA";
+        };
     }
 
     static String tipo(Tipo tipo) {

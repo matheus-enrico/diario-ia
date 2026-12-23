@@ -42,6 +42,12 @@ public class ProjetoRepository {
                 .query(ProjetoRepository::projeto).list();
     }
 
+    /** Os que são de alguma sessão, em ordem alfabética do caminho. */
+    public List<Projeto> todos() {
+        return banco.sql("SELECT id, pasta FROM projeto WHERE id IN (SELECT projeto FROM sessao) ORDER BY pasta, chave")
+                .query(ProjetoRepository::projeto).list();
+    }
+
     private static Projeto projeto(ResultSet linha, int numero) throws SQLException {
         return new Projeto(linha.getLong("id"), linha.getString("pasta"));
     }

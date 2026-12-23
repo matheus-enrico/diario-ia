@@ -63,7 +63,7 @@ class NavegacaoTests extends TesteDoDiario {
         PaginaLida pagina = PaginaLida.de(pagina());
 
         assertThat(pagina.texto()).contains("Nenhuma ação encontrada nos registros.").doesNotContain(VAZIO, "último dia");
-        assertThat(pagina.links()).isEmpty();
+        assertThat(pagina.links()).extracting(PaginaLida.Link::endereco).containsExactly("/busca");
     }
 
     @Test

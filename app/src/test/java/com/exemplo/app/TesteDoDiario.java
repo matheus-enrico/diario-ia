@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.exemplo.app.service.leitura.Rodada;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,7 +84,8 @@ public abstract class TesteDoDiario {
         relogio.volta();
         FileSystemUtils.deleteRecursively(ENTRADA);
         Files.createDirectories(ENTRADA);
-        for (String tabela : List.of("resultado", "acao", "sessao", "arquivo_lido")) {
+        banco.sql("INSERT INTO mensagem_busca (mensagem_busca) VALUES ('delete-all')").update();
+        for (String tabela : List.of("mensagem", "resultado", "acao", "sessao", "arquivo_lido")) {
             banco.sql("DELETE FROM " + tabela).update();
         }
         banco.sql("DELETE FROM projeto WHERE pasta <> ''").update();
@@ -106,6 +108,20 @@ public abstract class TesteDoDiario {
     protected String pagina(String endereco) throws Exception {
         return mvc.perform(get(URI.create(endereco)).header("Host", "localhost")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** A página da busca com estes campos, dados em pares: "texto", "login", "projeto", "2". */
+    protected PaginaLida busca(String... campos) throws Exception {
+        return PaginaLida.de(pagina(enderecoDaBusca(campos)));
+    }
+
+    protected static String enderecoDaBusca(String... campos) {
+        StringBuilder endereco = new StringBuilder("/busca?");
+        for (int i = 0; i < campos.length; i += 2) {
+            endereco.append(campos[i]).append('=').append(URLEncoder.encode(campos[i + 1], StandardCharsets.UTF_8)
+                    .replace("+", "%20")).append('&');
+        }
+        return endereco.toString();
     }
 
     protected PaginaLida dia(String data) throws Exception {

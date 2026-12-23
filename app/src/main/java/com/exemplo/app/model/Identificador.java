@@ -2,7 +2,7 @@ package com.exemplo.app.model;
 
 import java.util.regex.Pattern;
 
-/** Código que o Claude Code dá a uma sessão ou a uma ação. */
+/** Código que o Claude Code dá a uma sessão, a uma ação ou a uma mensagem. */
 public record Identificador(String valor) {
 
     private static final Pattern FORMATO = Pattern.compile("[A-Za-z0-9_-]{1,100}");

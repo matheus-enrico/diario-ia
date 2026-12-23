@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Buscar nas conversas - Diário de IA</title>
+    <link rel="stylesheet" href="/estilo.css"/>
+</head>
+<body>
+<main th:with="erro=${busca.erro()}, campo=${busca.erro() == null ? '' : busca.erro().campo()}, tipo=${busca.erro() != null and busca.erro().dataTorta() ? 'text' : 'date'}">
+    <p><a href="/">Voltar para o dia</a></p>
+    <h1>Buscar nas conversas</h1>
+    <p class="erro" role="alert" id="erro" th:if="${erro != null}" th:text="${erro.frase()}"></p>
+    <form class="busca" action="/busca" method="get">
+        <p>
+            <label for="texto">Palavras</label>
+            <input type="search" id="texto" name="texto" th:value="${busca.pedido().texto()}"
+                   th:attr="aria-invalid=${campo == 'texto' ? 'true' : null},aria-describedby=${campo == 'texto' ? 'erro' : null}"/>
+        </p>
+        <p>
+            <label for="projeto">Projeto</label>
+            <select id="projeto" name="projeto">
+                <option value="">Todos</option>
+                <option th:each="projeto : ${busca.projetos()}" th:value="${projeto.codigo()}" th:selected="${projeto.escolhido()}" th:text="${projeto.nome()}"></option>
+            </select>
+        </p>
+        <!--/* Um campo de data não mostra uma data que não existe: com erro, vira texto, para a pessoa ver o que digitou. */-->
+        <p>
+            <label for="de">Do dia</label>
+            <input id="de" name="de" th:type="${tipo}" th:value="${busca.pedido().de()}"
+                   th:attr="aria-invalid=${campo == 'de' ? 'true' : null},aria-describedby=${campo == 'de' ? 'erro' : null}"/>
+        </p>
+        <p>
+            <label for="ate">Até o dia</label>
+            <input id="ate" name="ate" th:type="${tipo}" th:value="${busca.pedido().ate()}"
+                   th:attr="aria-invalid=${campo == 'ate' ? 'true' : null},aria-describedby=${campo == 'ate' ? 'erro' : null}"/>
+        </p>
+        <button type="submit">Buscar</button>
+    </form>
+    <section aria-label="Resultados" th:if="${busca.resultados() != null}" th:with="resultados=${busca.resultados()}">
+        <p class="quantidade" role="status" th:text="${resultados.quantidade()}"></p>
+        <article class="resultado-da-busca" th:each="item : ${resultados.itens()}">
+            <h2>
+                <span class="projeto-do-resultado" th:text="${item.projeto()}"></span>
+                <span class="caminho" th:if="${item.caminho() != null}" th:text="${item.caminho()}"></span>
+            </h2>
+            <p class="cabecalho"><span class="autor" th:text="${item.autor()}"></span>, <time class="quando" th:datetime="${item.momento()}" th:text="${item.quando()}"></time></p>
+            <p class="trecho"><th:block th:each="pedaco : ${item.trecho()}"><mark class="destaque" th:if="${pedaco.destaque()}" th:text="${pedaco.texto()}"></mark><th:block th:unless="${pedaco.destaque()}" th:text="${pedaco.texto()}"></th:block></th:block></p>
+        </article>
+        <nav aria-label="Páginas" th:if="${resultados.paginas() > 1}">
+            <a class="botao" th:if="${resultados.anterior() != null}" th:href="${resultados.anterior()}">Página anterior</a>
+            <span class="pagina" th:text="'Página ' + ${resultados.pagina()} + ' de ' + ${resultados.paginas()}"></span>
+            <a class="botao" th:if="${resultados.seguinte() != null}" th:href="${resultados.seguinte()}">Página seguinte</a>
+        </nav>
+    </section>
+</main>
+</body>
+</html>

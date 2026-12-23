@@ -1,6 +1,5 @@
 package com.exemplo.app.service.diario;
 
-import static java.util.stream.Collectors.counting;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
@@ -53,15 +52,13 @@ public class DiarioService {
         Set<Long> comFora = resumo.comForaDaContagem(periodo);
         List<Projeto> comBloco = projetos.comAcoes(periodo).stream()
                 .filter(projeto -> contagens.containsKey(projeto.id()) || comFora.contains(projeto.id())).toList();
-        Map<String, Long> repeticoes = comBloco.stream()
-                .collect(groupingBy(projeto -> NomeDoProjeto.de(projeto).nome(), counting()));
+        Map<Long, NomeDoProjeto> nomesDosProjetos = NomeDoProjeto.distintos(comBloco);
         List<Dia.Bloco> blocos = comBloco.stream().map(projeto -> {
-            NomeDoProjeto nome = NomeDoProjeto.de(projeto);
             List<Contagem> linhas = contagens.getOrDefault(projeto.id(), List.of()).stream()
                     .sorted(Comparator.comparing(Contagem::linha)).toList();
             List<String> nomes = sites.getOrDefault(projeto.id(), List.of());
             int inteiras = linhas.size() > MAIS_LINHAS ? MAIS_LINHAS - 1 : linhas.size();
-            return new Dia.Bloco(projeto.id(), repeticoes.get(nome.nome()) > 1 ? nome : nome.semCaminho(),
+            return new Dia.Bloco(projeto.id(), nomesDosProjetos.get(projeto.id()),
                     linhas.stream().limit(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.resumo(linha, nomes))).toList(),
                     linhas.stream().skip(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.pedaco(linha, nomes))).toList(),
                     comFora.contains(projeto.id()));
