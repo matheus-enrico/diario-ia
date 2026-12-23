@@ -24,10 +24,14 @@ final class Nomes {
             + "[ \\t]*+(?:[?+]?+=++|:(?!:)=*+|:(?=:[^\\s\\d]{0,40}+\\d))>?+");
     /** Em Markdown, {@code **Senha:** x}: o que fecha o negrito vem depois do sinal. */
     private static final Pattern MARCACAO = Pattern.compile("[*_`]{1,5}+(?=\\s|\\z)");
-    /** A pasta atual, e não uma senha: {@code $(pwd)}, {@code $(cd x && pwd)}, {@code $PWD}, {@code ${PWD}} e {@code `pwd`:/app}. */
-    private static final Pattern PASTA_ATUAL = Pattern.compile("(?<=\\$\\(\\s?|[;&|]\\s{0,3})pwd(?=(?:\\s-[LP])?\\s?\\))"
-            + "|(?<=\\$\\{?(?:OLD)?)pwd(?![\\w.\\[-])(?![\"'}\\s]{0,20}+=)"
-            + "|(?<=`)pwd(?=`(?:/|[\"']?:(?:[\"']?/|`pwd`)))", Pattern.CASE_INSENSITIVE);
+    /**
+     * Ler a pasta atual não é dar nome a uma senha, venha o que vier depois: {@code $PWD}, {@code ${OLDPWD}}, {@code $(pwd)} e
+     * {@code $(cd x && pwd)}. Em minúsculas, {@code $pwd = "x"} é uma variável qualquer, e {@code `pwd`: x}, um nome em Markdown.
+     */
+    private static final Pattern PASTA_ATUAL = Pattern.compile("(?<=\\$\\{?(?:OLD)?)PWD(?!\\w)"
+            + "|(?<=\\$\\(\\s?|[;&|]\\s{0,3})pwd(?=(?:\\s-[LP])?\\s?\\))"
+            + "|(?<=\\$\\{?)pwd(?![\\w.\\[-]|[\"'}\\s]{0,20}+=)"
+            + "|(?<=`)pwd(?=`(?:/|[\"']?\\s?(?::|[!=]?=)\\s?[\"']?(?:/|`pwd`)))");
     /** Em código, o cabeçalho e o valor podem ser dois textos: {@code ("Authorization", "Bearer x")}. */
     private static final Pattern CREDENCIAL_SEPARADA = Pattern.compile("(?:\\\\*+[\"'`])++\\s*+,\\s*+(?:\\\\*+[\"'`])++"
             + "(?:(?:bearer|basic|token|apikey|negotiate)\\s|(?=[^\"'`\\d]{0,60}+\\d)[^\\s\"'`]{8,}+)", Pattern.CASE_INSENSITIVE);
@@ -56,10 +60,12 @@ final class Nomes {
         Matcher nome = NOME.matcher(texto);
         int i = 0;
         while (i <= texto.length() && nome.find(i)) {
-            boolean outraCoisa = valor.comeca(LINHA_DE_ARQUIVO, nome.end()) || valor.comeca(PASTA_ATUAL, nome.start());
-            Faixa segredo = outraCoisa ? Faixa.nada(nome.end()) : segredo(nome);
-            marcas.marca(segredo);
-            i = Math.max(nome.end(), segredo.fim());
+            i = valor.fim(PASTA_ATUAL, nome.start());
+            if (i < 0) {
+                Faixa segredo = valor.comeca(LINHA_DE_ARQUIVO, nome.end()) ? Faixa.nada(nome.end()) : segredo(nome);
+                marcas.marca(segredo);
+                i = Math.max(nome.end(), segredo.fim());
+            }
         }
     }
 

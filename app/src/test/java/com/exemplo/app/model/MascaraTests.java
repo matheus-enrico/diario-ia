@@ -128,8 +128,23 @@ class MascaraTests {
         assertThat(TextoSeguro.deCaminho(new TextoCru(caminho)).valor()).isEqualTo(caminho);
     }
 
+    /** No exemplo, P é a pasta atual: ler a variável ou chamar o comando nunca é dar nome a uma senha. */
     @ParameterizedTest
-    @ValueSource(strings = {"pwd=V", "pwd: V", "PWD=V", "DB_PWD=V", "$pwd = V", "$DB_PWD: V", "`pwd`: V", "$(mysql --pwd V)"})
+    @ValueSource(strings = {"[ P = /x ]", "[ \"P\" = \"/x\" ]", "[ 'a' = 'b' ] || [ \"P\" == \"/x\" ]", "[[ P == /x* ]]", "[ \"P\" != \"/x\" ]",
+            "[ \"P\"=\"/x\" ]", "test \"P\" = \"/x\" && ls", "if [ \"P\" = \"/x\" ]; then ls; fi", "[ \"P/a\" = \"/x/a\" ]",
+            "echo P: ok", "docker run -v \"P\":/app imagem", "sh -c '[ \"P\" = \"/x\" ] && ls'"})
+    void lerAPastaAtualNaoEscondeNada(String forma) {
+        for (String pasta : new String[] {"$PWD", "${PWD}", "$OLDPWD", "${OLDPWD}", "$(pwd)", "$(pwd -P)"}) {
+            String comando = forma.replace("P", pasta);
+            assertThat(esconde(comando)).isEqualTo(comando);
+        }
+        assertThat(esconde("[ \"`pwd`\" = \"/x\" ]")).isEqualTo("[ \"`pwd`\" = \"/x\" ]");
+        assertThat(esconde("[ \"$PWD-a\" = \"/x-a\" ]")).isEqualTo("[ \"$PWD-a\" = \"/x-a\" ]");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pwd=V", "pwd: V", "PWD=V", "DB_PWD=V", "$pwd = V", "$DB_PWD: V", "$DB_PWD = \"V\"",
+            "`pwd`: V", "$PWD-token=V", "test \"$PWD\" = /x && PWD=V", "$(mysql --pwd V)"})
     void pwdQueNaoEAPastaAtualEscondeOValor(String forma) {
         assertThat(esconde(forma.replace("V", "zeca"))).isEqualTo(forma.replace("V", O));
     }
