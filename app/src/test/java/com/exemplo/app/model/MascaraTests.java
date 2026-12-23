@@ -188,6 +188,35 @@ class MascaraTests {
         assertThat(esconde("tokens: [\n  \"abc\",\n  \"def\",\n")).isEqualTo("tokens: [OCULTO]");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"[123, \"V\"]", "[true, \"V\"]", "[null, \"V\"]", "[1,2,\"V\"]", "[a, \"V\"]"})
+    void listaQueComecaSemAspasEEscondidaInteira(String lista) {
+        assertThat(esconde("{\"tokens\": " + lista.replace("V", "Inventado77xyz") + ", \"nome\": \"ana\"}"))
+                .isEqualTo("{\"tokens\": [OCULTO], \"nome\": \"ana\"}");
+    }
+
+    @Test
+    void listaCompridaQueComecaPorNumeroNaoVazaOSegredoNoFim() {
+        String segredo = "Inventado77xyz";
+        String comprida = "[" + "1, ".repeat(400) + "\"" + segredo + "\"]";
+
+        assertThat(esconde("tokens: " + comprida + "\nls")).isEqualTo("tokens: [OCULTO]\nls");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cfg[token]=V", "env[DB_PASSWORD]=V", "cfg[password]: V"})
+    void nomeEmColcheteSemAspasEscondeOValor(String forma) {
+        assertThat(esconde(forma.replace("V", "Inventado77xyz"))).isEqualTo(forma.replace("V", O));
+        assertThat(esconde(forma.replace("V", "ana") + " /home/ana")).isEqualTo(forma.replace("V", O) + " /home/ana");
+    }
+
+    @Test
+    void barraDuplaAntesDaAspaEncerraTextoDoCurl() {
+        String comando = "curl -d \"a\\\\\" && docker run -u 1000:1000 imagem";
+
+        assertThat(esconde(comando)).isEqualTo(comando);
+    }
+
     @Test
     void numCaminhoABarraEncerraOSegredo() {
         assertThat(TextoSeguro.deCaminho(new TextoCru("/home/ana/DB_PASSWORD=abc/loja")).valor())
