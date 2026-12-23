@@ -21,7 +21,8 @@ final class Mascara {
     private static final Pattern AUTORIZACAO = Pattern.compile("authorization", Pattern.CASE_INSENSITIVE);
     private static final Pattern ESQUEMA = Pattern.compile("\\\\*+[\"'`]?+(?:bearer|basic|token|apikey|negotiate)[ \\t]++",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern PESSOA_NO_ENDERECO = Pattern.compile("://[^\\s/:@?#\"'`<>]*+:");
+    /** Com uma barra só também: é como o endereço fica quando chega no lugar de um caminho de arquivo. */
+    private static final Pattern PESSOA_NO_ENDERECO = Pattern.compile(":/{1,2}+[^\\s/:@?#\"'`<>]*+:");
     /** Só a senha do curl: em "docker run -u 1000:1000" não há segredo. */
     private static final Pattern PESSOA_DO_CURL = Pattern.compile("(?=[-cdp])(?<![^\\s;&|(/\"'`])(?:(curl|docker|podman)(?=\\s)"
             + "|(?:-[a-tv-zA-TV-Z]*+[uU]|--(?:proxy-)?+user(?=[\\s=]))[ \\t=]*+[\"']?+[^\\s:\"']*+:)");

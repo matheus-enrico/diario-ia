@@ -10,14 +10,21 @@
 <main>
     <h1>Diário de IA</h1>
     <p class="leitura" role="status" th:if="${leitura.frase() != null}" th:text="${leitura.frase()}"></p>
-    <p th:if="${projetos.isEmpty() and leitura.frase() == null}">Nenhuma ação encontrada nos registros.</p>
-    <ul th:unless="${projetos.isEmpty()}">
-        <li th:each="projeto : ${projetos}">
-            <strong class="projeto" th:text="${projeto.nome()}"></strong>
+    <h2><time th:datetime="${dia.data()}" th:text="${dia.titulo()}"></time></h2>
+    <p th:if="${dia.diarioVazio() and leitura.frase() == null}">Nenhuma ação encontrada nos registros.</p>
+    <p th:if="${dia.projetos().isEmpty() and !dia.diarioVazio()}">Nada para mostrar neste dia.</p>
+    <section class="projeto" th:each="projeto : ${dia.projetos()}">
+        <h3>
+            <span class="nome" th:text="${projeto.nome()}"></span>
             <span class="caminho" th:if="${projeto.caminho() != null}" th:text="${projeto.caminho()}"></span>
-            <span class="total" th:text="${projeto.total()}"></span>
-        </li>
-    </ul>
+        </h3>
+        <ul>
+            <li th:each="linha : ${projeto.linhas()}">
+                <a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}"
+                   th:text="${linha.frase()}"></a>
+            </li>
+        </ul>
+    </section>
 </main>
 </body>
 </html>

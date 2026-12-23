@@ -8,9 +8,6 @@ import java.util.Optional;
 public record Lote(List<Linha> linhas, PosicaoLida posicao) {
 
     public record Linha(long numero, Identificador sessao, Instant instante, boolean deSubagente,
-            Optional<Pasta> pasta, List<Acao> acoes) {
-    }
-
-    public record Acao(Identificador codigo, TextoSeguro detalhe) {
+            Optional<Pasta> pasta, List<Acao> acoes, List<Retorno> retornos) {
     }
 }

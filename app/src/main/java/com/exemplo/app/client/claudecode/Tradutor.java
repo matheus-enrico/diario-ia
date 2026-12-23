@@ -1,12 +1,12 @@
 package com.exemplo.app.client.claudecode;
 
-import com.exemplo.app.model.Identificador;
+import static com.exemplo.app.client.claudecode.Campos.exige;
+import static com.exemplo.app.client.claudecode.Campos.identificador;
+
 import com.exemplo.app.model.LinhaLida;
 import com.exemplo.app.model.TextoCru;
-import com.exemplo.app.model.Uso;
 import java.time.DateTimeException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import tools.jackson.core.JacksonException;
@@ -34,13 +34,15 @@ class Tradutor {
         }
         JsonNode conteudo = raiz.path("message").path("content");
         exige(conteudo.isString() || conteudo.isArray());
+        Optional<TextoCru> pasta = pasta(raiz.path("cwd"));
         return Optional.of(new LinhaLida(
                 numero,
                 identificador(raiz.path("sessionId")),
                 instante(raiz.path("timestamp")),
                 raiz.path("isSidechain").asBoolean(false),
-                pasta(raiz.path("cwd")),
-                daIa ? usos(conteudo) : List.of()));
+                pasta,
+                daIa ? TradutorDeUsos.usos(conteudo, pasta) : List.of(),
+                daIa ? List.of() : TradutorDeRetornos.retornos(conteudo, raiz.path("toolUseResult"))));
     }
 
     private static JsonNode json(byte[] linha) throws LinhaInvalida {
@@ -51,39 +53,6 @@ class Tradutor {
         } catch (JacksonException e) {
             throw new LinhaInvalida(e);
         }
-    }
-
-    private static void exige(boolean esperado) throws LinhaInvalida {
-        if (!esperado) {
-            throw new LinhaInvalida();
-        }
-    }
-
-    private static List<Uso> usos(JsonNode blocos) throws LinhaInvalida {
-        List<Uso> usos = new ArrayList<>();
-        for (JsonNode bloco : blocos) {
-            if ("tool_use".equals(bloco.path("type").asString(""))) {
-                usos.add(new Uso(identificador(bloco.path("id")), detalhe(bloco)));
-            }
-        }
-        return usos;
-    }
-
-    private static TextoCru detalhe(JsonNode bloco) {
-        String ferramenta = bloco.path("name").asString("");
-        JsonNode entrada = bloco.path("input");
-        JsonNode detalhe = switch (ferramenta) {
-            case "Bash" -> entrada.path("command");
-            case "Write", "Edit", "MultiEdit", "Read" -> entrada.path("file_path");
-            case "NotebookEdit" -> entrada.path("notebook_path");
-            default -> entrada.path("");
-        };
-        return new TextoCru(detalhe.isString() ? detalhe.stringValue() : ferramenta);
-    }
-
-    private static Identificador identificador(JsonNode campo) throws LinhaInvalida {
-        exige(campo.isString() && Identificador.aceita(campo.stringValue()));
-        return new Identificador(campo.stringValue());
     }
 
     private static Instant instante(JsonNode campo) throws LinhaInvalida {

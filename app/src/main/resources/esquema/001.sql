@@ -26,6 +26,47 @@ CREATE TABLE acao (
 ) STRICT;
 
 CREATE INDEX acao_por_sessao ON acao (sessao, instante);
+CREATE INDEX acao_por_instante ON acao (instante, sessao);
+
+-- O que uma ação fez. A chave reconhece o arquivo ou o site; o alvo, já sem segredo, só serve para mostrar.
+CREATE TABLE efeito (
+    acao  INTEGER NOT NULL REFERENCES acao (id) ON DELETE CASCADE,
+    tipo  TEXT NOT NULL CHECK (tipo IN ('escreveu', 'alterou', 'leu', 'acessou_site', 'outro')),
+    chave TEXT NOT NULL,
+    alvo  TEXT NOT NULL,
+    PRIMARY KEY (acao, tipo, chave),
+    -- Arquivo e site contam por chave; o resto conta por ação.
+    CONSTRAINT efeito_unidade CHECK ((tipo = 'outro') = (chave = ''))
+) STRICT, WITHOUT ROWID;
+
+-- Guarda o código da ação, e não o id: o resultado pode ser lido antes dela.
+CREATE TABLE resultado (
+    acao     TEXT PRIMARY KEY,
+    situacao TEXT NOT NULL CHECK (situacao IN ('sucesso', 'falha', 'desconhecido', 'nao_executada')),
+    criou    INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+-- O resumo e os detalhes leem daqui, com o mesmo filtro: por isso as quantidades batem.
+CREATE VIEW linha_do_dia AS
+SELECT sessao.projeto,
+       acao.instante,
+       acao.codigo,
+       acao.detalhe,
+       coalesce(resultado.situacao, 'desconhecido') AS situacao,
+       CASE efeito.tipo WHEN 'acessou_site' THEN 'sites' WHEN 'outro' THEN 'outros' ELSE 'arquivos' END AS linha,
+       CASE WHEN efeito.tipo <> 'escreveu' THEN efeito.tipo
+            WHEN resultado.criou = 1 THEN 'criou'
+            ELSE 'alterou' END AS tipo,
+       CASE efeito.chave WHEN '' THEN acao.codigo ELSE efeito.chave END AS unidade,
+       efeito.alvo,
+       CASE WHEN resultado.situacao = 'nao_executada' THEN 'nao_executada'
+            WHEN efeito.tipo IN ('escreveu', 'alterou') AND resultado.situacao IS NOT 'sucesso' THEN 'sem_sucesso'
+            ELSE 'contada' END AS grupo
+FROM efeito
+JOIN acao ON acao.id = efeito.acao
+JOIN sessao ON sessao.id = acao.sessao
+LEFT JOIN resultado ON resultado.acao = acao.codigo
+WHERE efeito.tipo <> 'leu' OR resultado.situacao = 'nao_executada';
 
 CREATE TABLE arquivo_lido (
     chave          TEXT PRIMARY KEY,

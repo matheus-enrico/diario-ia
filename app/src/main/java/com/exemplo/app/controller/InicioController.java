@@ -1,12 +1,14 @@
 package com.exemplo.app.controller;
 
+import com.exemplo.app.controller.dto.DiaResposta;
 import com.exemplo.app.controller.dto.LeituraResposta;
-import com.exemplo.app.controller.dto.ProjetoResposta;
 import com.exemplo.app.service.diario.DiarioService;
 import com.exemplo.app.service.leitura.Rodada;
+import java.time.LocalDate;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 class InicioController {
@@ -19,10 +21,12 @@ class InicioController {
         this.rodada = rodada;
     }
 
+    /** Sem data no endereço, mostra hoje. */
     @GetMapping("/")
-    String inicio(Model pagina) {
+    String inicio(@RequestParam(required = false) String dia, Model pagina) {
+        LocalDate data = dia == null ? diario.hoje() : Endereco.data(dia);
         pagina.addAttribute("leitura", LeituraResposta.de(rodada.situacao()));
-        pagina.addAttribute("projetos", diario.projetos().stream().map(ProjetoResposta::de).toList());
+        pagina.addAttribute("dia", DiaResposta.de(diario.dia(data)));
         return "inicio";
     }
 }

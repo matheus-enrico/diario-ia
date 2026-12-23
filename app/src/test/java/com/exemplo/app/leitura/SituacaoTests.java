@@ -115,7 +115,7 @@ class SituacaoTests extends TesteDoDiario {
                 "--PASTA_ENTRADA=" + atalho, "--SQLITE_ARQUIVO=" + lugar.resolve("diario-atalho.db"),
                 "--SERVER_PORT=0", "--diario.rodada-automatica=false")) {
             programa.getBean(Rodada.class).executa();
-            assertThat(paginaDe(programa)).contains("loja-api", "1 ação").doesNotContain("A pasta de registros");
+            assertThat(paginaDe(programa)).contains("loja-api", "Rodou 1 outro comando").doesNotContain("A pasta de registros");
         }
     }
 
@@ -159,12 +159,12 @@ class SituacaoTests extends TesteDoDiario {
             Thread leitura = Thread.ofPlatform().start(programa.getBean(Rodada.class)::executa);
             try {
                 assertThat(chegou.await(20, TimeUnit.SECONDS)).isTrue();
-                assertThat(paginaDe(programa)).contains("Lendo registros: 12 de 77 arquivos", "12 ações");
+                assertThat(paginaDe(programa)).contains("Lendo registros: 12 de 77 arquivos", "Rodou 12 outros comandos");
             } finally {
                 solta.countDown();
                 leitura.join(20_000);
             }
-            assertThat(paginaDe(programa)).contains("77 ações").doesNotContain("Lendo registros");
+            assertThat(paginaDe(programa)).contains("Rodou 77 outros comandos").doesNotContain("Lendo registros");
 
             // Depois da primeira leitura, novos arquivos não voltam a mostrar o andamento.
             for (int i = 78; i <= 79; i++) {
@@ -185,7 +185,7 @@ class SituacaoTests extends TesteDoDiario {
                 removeGatilho(programa.getBean("bancoDeGravacao", HikariDataSource.class));
                 segunda.join(20_000);
             }
-            assertThat(paginaDe(programa)).contains("79 ações").doesNotContain("Lendo registros");
+            assertThat(paginaDe(programa)).contains("Rodou 79 outros comandos").doesNotContain("Lendo registros");
         }
     }
 
@@ -240,7 +240,7 @@ class SituacaoTests extends TesteDoDiario {
 
     private static String paginaDe(ConfigurableApplicationContext programa) throws IOException {
         int porta = ((WebServerApplicationContext) programa).getWebServer().getPort();
-        return Resposta.de(porta, "GET", "/", "Host: localhost").corpo();
+        return Resposta.de(porta, "GET", "/?dia=2026-12-23", "Host: localhost").corpo();
     }
 
     private static String acao(String sessao) {

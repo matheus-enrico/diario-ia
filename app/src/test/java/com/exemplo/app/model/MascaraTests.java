@@ -35,12 +35,12 @@ class MascaraTests {
             "curl --user ana:V x", "curl --user=ana:V x", "curl -H 'a: b; c' -u ana:V x",
             "Authorization: Bearer V", "authorization: Basic V", "curl -H \"Authorization: Bearer V\" x",
             "{\"Authorization\": \"Bearer V\"}", "Authorization: V",
-            "https://pessoa:V@servidor", "postgresql://pessoa:V@servidor:5432/loja", "redis://:V@servidor",
+            "https://pessoa:V@servidor", "postgresql://pessoa:V@servidor:5432/loja", "redis://:V@servidor", "https:/pessoa:V@servidor",
             "https://x.exemplo/?token=V&nome=ana", "Server=x;Password=V;User Id=ana", "(token=V)", "a senha: V.",
             "`token=V`, e segue"})
     void escondeCadaForma(String forma) {
         for (String segredo : new String[] {"Inventado77xyz", "ana", "x/y+z=="}) {
-            if (!forma.contains("://") || !segredo.contains("/")) {
+            if (!forma.contains(":/") || !segredo.contains("/")) {
                 assertThat(esconde(forma.replace("V", segredo))).as(segredo).isEqualTo(forma.replace("V", O));
             }
         }
@@ -82,7 +82,7 @@ class MascaraTests {
             "mvn test -Dtest=TokenTests", "src/Token.java:12: erro na linha", "Token::renova", "senha:", "token = ",
             "token: ...", "git commit -m 'Renova o token' && git push", "docker run -u 1000:1000 imagem",
             "curl https://x.exemplo && docker run -u 1000:1000 imagem", "docker login --password-stdin servidor",
-            "comando --password --user ana", "https://servidor:8080/a@b", "ana@exemplo.com: oi", "npm_config_cache",
+            "comando --password --user ana", "https://servidor:8080/a@b", "C:/pasta/a.txt", "ana@exemplo.com: oi", "npm_config_cache",
             "a task sk-learn e o desk-1234567", "os prefixos ghp_ e glpat-", "eyJ sozinho", "password=\"\" mvn test",
             "\"credentials\": {\"nome\": \"ana\"}"})
     void textoComumNaoMuda(String texto) {
@@ -154,7 +154,7 @@ class MascaraTests {
     void mascaraAguentaTextoHostil() {
         Map<String, String> hostis = new LinkedHashMap<>();
         for (String pedaco : new String[] {"a", "senha", "senha=", "senha=\"", "senha=\\\"", "senha='\\", "senha-", "--senha ",
-                "--", "://", "://a:", "://a:b", "://a:/", "@", "eyJ", "eyJ.", "eyJa.a", "sk-", "npm_", "npm_a1", "AKIA", "curl -u ",
+                "--", "://", "://a:", ":/", ":/a:", "://a:b", "://a:/", "@", "eyJ", "eyJ.", "eyJa.a", "sk-", "npm_", "npm_a1", "AKIA", "curl -u ",
                 "curl -u a:", "-u", "\\", "\"", "'", "`", ";", "&a", ";a.", "a;", " ", "=", "-----BEGIN ", "authorization:",
                 "authorization: basic ", "token:[\"", "token=a1a1a1a1 ", "token:{", "a1a1a1a1", "\n"}) {
             hostis.put(pedaco, pedaco.repeat(QUATRO_MB / pedaco.length()));

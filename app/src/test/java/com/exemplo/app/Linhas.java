@@ -1,6 +1,8 @@
 package com.exemplo.app;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 /** Linhas de registro inventadas, no formato da seção 6 do SPEC. */
@@ -18,12 +20,47 @@ public final class Linhas {
         return daIa(sessao, pasta, hora, true, codigos);
     }
 
+    /** Uma linha da IA com os blocos dados, feitos por {@link #bloco}. */
+    public static String comBlocos(String sessao, String pasta, String hora, boolean subagente, List<String> blocos) {
+        return linha("assistant", sessao, pasta, hora, subagente, "[" + String.join(",", blocos) + "]");
+    }
+
+    public static String bloco(String codigo, String ferramenta, String campo, String valor) {
+        return """
+                {"type":"tool_use","id":"%s","name":"%s","input":{"%s":"%s"}}"""
+                .formatted(codigo, json(ferramenta), campo, json(valor));
+    }
+
     /** Uma linha da IA com uma ação só, da ferramenta dada e com um campo de entrada. */
     public static String uso(String sessao, String pasta, String hora, String codigo, String ferramenta, String campo,
             String valor) {
-        return linha("assistant", sessao, pasta, hora, false, """
-                [{"type":"tool_use","id":"%s","name":"%s","input":{"%s":"%s"}}]"""
-                .formatted(codigo, json(ferramenta), campo, json(valor)));
+        return comBlocos(sessao, pasta, hora, false, List.of(bloco(codigo, ferramenta, campo, valor)));
+    }
+
+    /** O resultado de uma ação que deu certo, como o Claude Code grava: sem dizer que não houve erro. */
+    public static String deuCerto(String sessao, String hora, String codigo) {
+        return retorno(sessao, hora, codigo, "\"content\":\"ok\"", null);
+    }
+
+    public static String criou(String sessao, String hora, String codigo) {
+        return retorno(sessao, hora, codigo, "\"content\":\"ok\"", "{\"type\":\"create\",\"filePath\":\"/x\"}");
+    }
+
+    public static String falhou(String sessao, String hora, String codigo) {
+        return retorno(sessao, hora, codigo, "\"is_error\":true,\"content\":\"Exit code 1\"", "\"Error: Exit code 1\"");
+    }
+
+    public static String recusada(String sessao, String hora, String codigo) {
+        return retorno(sessao, hora, codigo, "\"is_error\":true,\"content\":\"The user doesn't want to proceed with this\"",
+                "\"User rejected tool use\"");
+    }
+
+    /** Uma linha com o resultado de uma ação. Os campos do bloco e o toolUseResult, que pode ser nulo, vêm em JSON. */
+    public static String retorno(String sessao, String hora, String codigo, String campos, String resultado) {
+        String linha = linha("user", sessao, null, hora, false, """
+                [{"type":"tool_result","tool_use_id":"%s",%s}]""".formatted(codigo, campos));
+        return resultado == null ? linha
+                : linha.replaceFirst("\"message\":", Matcher.quoteReplacement("\"toolUseResult\":" + resultado + ",\"message\":"));
     }
 
     /** Uma linha escrita pela pessoa: não tem ação, mas diz a pasta da sessão. */

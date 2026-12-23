@@ -1,32 +1,38 @@
 package com.exemplo.app;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.exemplo.app.service.leitura.Rodada;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.util.FileSystemUtils;
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
 
 /**
  * A aplicação inteira, num servidor de verdade, com pasta e banco só dos testes, vazios antes de cada um. Quem chama a
@@ -35,9 +41,11 @@ import org.w3c.dom.NodeList;
 @SpringBootTest(properties = {"diario.rodada-automatica=false", "server.address=0.0.0.0"},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
+@Import(RelogioDeTeste.class)
 public abstract class TesteDoDiario {
 
     private static final Path LUGAR = lugar();
+    private static final Pattern COMANDOS = Pattern.compile("Rodou (\\d+) outros? comandos?");
     protected static final Path ENTRADA = LUGAR.resolve("projects");
 
     @Autowired
@@ -48,6 +56,9 @@ public abstract class TesteDoDiario {
 
     @Autowired
     protected Rodada rodada;
+
+    @Autowired
+    protected RelogioDeTeste relogio;
 
     @Autowired
     @Qualifier("gravacao")
@@ -69,9 +80,10 @@ public abstract class TesteDoDiario {
 
     @BeforeEach
     protected void comecaVazio() throws IOException {
+        relogio.volta();
         FileSystemUtils.deleteRecursively(ENTRADA);
         Files.createDirectories(ENTRADA);
-        for (String tabela : List.of("acao", "sessao", "arquivo_lido")) {
+        for (String tabela : List.of("resultado", "acao", "sessao", "arquivo_lido")) {
             banco.sql("DELETE FROM " + tabela).update();
         }
         banco.sql("DELETE FROM projeto WHERE pasta <> ''").update();
@@ -88,13 +100,37 @@ public abstract class TesteDoDiario {
     }
 
     protected String pagina() throws Exception {
-        return mvc.perform(get("/").header("Host", "localhost")).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
+        return pagina("/");
     }
 
-    /** Todas as páginas que mostram algo dos registros. */
+    protected String pagina(String endereco) throws Exception {
+        return mvc.perform(get(URI.create(endereco)).header("Host", "localhost")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    protected PaginaLida dia(String data) throws Exception {
+        return PaginaLida.de(pagina("/?dia=" + data));
+    }
+
+    /** Todas as páginas que mostram algo dos registros: cada dia e os detalhes de cada linha. */
     protected List<String> paginas() throws Exception {
-        return List.of(pagina());
+        List<String> paginas = new ArrayList<>(List.of(pagina()));
+        for (String data : diasComAcoes()) {
+            paginas.add(pagina("/?dia=" + data));
+            for (PaginaLida.Bloco bloco : dia(data).blocos()) {
+                for (PaginaLida.Link linha : bloco.linhas()) {
+                    paginas.add(pagina(linha.endereco()));
+                }
+            }
+        }
+        return paginas;
+    }
+
+    /** Do mais novo para o mais antigo. */
+    private List<String> diasComAcoes() {
+        return banco.sql("SELECT instante FROM acao ORDER BY instante DESC").query(Long.class).list().stream()
+                .map(instante -> LocalDate.ofInstant(Instant.ofEpochMilli(instante), relogio.getZone()).toString())
+                .distinct().toList();
     }
 
     /** O arquivo do banco e os que o SQLite põe ao lado dele. */
@@ -109,15 +145,21 @@ public abstract class TesteDoDiario {
         return Resposta.de(porta, metodo, caminho, cabecalhos);
     }
 
-    /** O que a página mostra de cada projeto, na ordem dela: "loja-api 3 ações". */
+    /** Quantos comandos cada projeto teve, somando as páginas de todos os dias: "loja-api 3 ações". */
     protected List<String> projetosNaPagina() throws Exception {
-        NodeList itens = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                .parse(new ByteArrayInputStream(pagina().getBytes(StandardCharsets.UTF_8)))
-                .getElementsByTagName("li");
-        List<String> projetos = new ArrayList<>();
-        for (int i = 0; i < itens.getLength(); i++) {
-            projetos.add(((Element) itens.item(i)).getTextContent().strip().replaceAll("\\s+", " "));
+        Map<String, Integer> acoes = new LinkedHashMap<>();
+        Map<String, String> nomes = new HashMap<>();
+        for (String data : diasComAcoes()) {
+            for (PaginaLida.Bloco bloco : dia(data).blocos()) {
+                Matcher comandos = COMANDOS.matcher(String.join("; ", bloco.frases()));
+                assertThat(comandos.matches()).as("%s", bloco).isTrue();
+                // Dois projetos podem ter o mesmo nome na página: o endereço dos detalhes diz qual é qual.
+                String projeto = bloco.linhas().getFirst().endereco().replaceAll(".*projeto=(\\d+).*", "$1");
+                nomes.put(projeto, bloco.projeto());
+                acoes.merge(projeto, Integer.parseInt(comandos.group(1)), Integer::sum);
+            }
         }
-        return projetos;
+        return acoes.entrySet().stream().map(total -> nomes.get(total.getKey()) + " " + total.getValue()
+                + (total.getValue() == 1 ? " ação" : " ações")).toList();
     }
 }
