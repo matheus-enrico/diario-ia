@@ -147,13 +147,15 @@ public class Gravador {
     /** Se duas cópias do mesmo resultado contarem coisas diferentes, a escolha não depende de qual foi lida primeiro. */
     private void gravaResultado(Retorno retorno) {
         banco.sql("""
-                INSERT INTO resultado (acao, situacao, criou) VALUES (:acao, :situacao, :criou)
+                INSERT INTO resultado (acao, situacao, criou, testes) VALUES (:acao, :situacao, :criou, :testes)
                 ON CONFLICT (acao) DO UPDATE
-                SET situacao = min(situacao, excluded.situacao), criou = max(criou, excluded.criou)
+                SET situacao = min(situacao, excluded.situacao), criou = max(criou, excluded.criou),
+                    testes = coalesce(min(testes, excluded.testes), testes, excluded.testes)
                 """)
                 .param("acao", retorno.acao().valor())
                 .param("situacao", nome(retorno.resultado()))
                 .param("criou", retorno.criou() ? 1 : 0)
+                .param("testes", retorno.testes() == null ? null : nome(retorno.testes()))
                 .update();
     }
 

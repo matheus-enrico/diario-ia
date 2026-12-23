@@ -43,7 +43,7 @@ class ComandosTests extends TesteDoDiario {
         comecaVazio();
         linhas.clear();
         comando("rm a && npm install && make", "certo");
-        comando("mvn test; rm b", "certo");
+        comando("mvn test && rm b", "certo");
         comando("mvn test", "falhou");
         comando("npm install", "falhou");
         comando("make", "nada");

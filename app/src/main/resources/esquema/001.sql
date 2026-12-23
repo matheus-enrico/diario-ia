@@ -46,7 +46,9 @@ CREATE TABLE efeito (
 CREATE TABLE resultado (
     acao     TEXT PRIMARY KEY,
     situacao TEXT NOT NULL CHECK (situacao IN ('sucesso', 'falha', 'desconhecido', 'nao_executada')),
-    criou    INTEGER NOT NULL
+    criou    INTEGER NOT NULL,
+    -- O que disse o resumo de testes na saída, que não é guardada. Só vale se a ação tiver saida_escondida.
+    testes   TEXT CHECK (testes IN ('sucesso', 'falha'))
 ) STRICT, WITHOUT ROWID;
 
 -- O resumo e os detalhes leem daqui, com o mesmo filtro: por isso as quantidades batem.
@@ -55,7 +57,9 @@ SELECT sessao.projeto,
        acao.instante,
        acao.codigo,
        acao.detalhe,
-       coalesce(resultado.situacao, 'desconhecido') AS situacao,
+       CASE WHEN efeito.tipo = 'testou' AND acao.saida_escondida = 1 AND resultado.situacao IS NOT 'nao_executada'
+            THEN coalesce(resultado.testes, 'desconhecido')
+            ELSE coalesce(resultado.situacao, 'desconhecido') END AS situacao,
        CASE WHEN efeito.tipo = 'testou' THEN 'testes'
             WHEN efeito.tipo IN ('apagou', 'instalou', 'compilou') THEN efeito.tipo
             WHEN efeito.tipo = 'acessou_site' THEN 'sites'
