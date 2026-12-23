@@ -5,7 +5,6 @@ import com.exemplo.app.controller.dto.BuscaResposta;
 import com.exemplo.app.service.conversa.Busca;
 import com.exemplo.app.service.conversa.BuscaService;
 import com.exemplo.app.service.diario.NomeDoProjeto;
-import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -26,23 +25,16 @@ class BuscaController {
     ModelAndView busca(BuscaPedido pedido) {
         Map<Long, NomeDoProjeto> projetos = busca.projetos();
         int pagina = Endereco.pagina(pedido.pagina());
-        Long projeto = vazio(pedido.projeto()) ? null : Endereco.projeto(pedido.projeto());
-        if (projeto != null && !projetos.containsKey(projeto)) {
-            throw Endereco.projetoNaoEncontrado();
-        }
+        Long projeto = projeto(pedido, projetos);
         if (pedido.emBranco()) {
             return pagina(HttpStatus.OK, BuscaResposta.de(pedido, projetos, null, null));
         }
-        Optional<LocalDate> inicio = Endereco.dataEscrita(pedido.de());
-        Optional<LocalDate> fim = Endereco.dataEscrita(pedido.ate());
-        if (inicio.isEmpty() && !vazio(pedido.de())) {
-            return recusa(pedido, projetos, BuscaResposta.Erro.INICIAL_ERRADA);
+        Optional<BuscaResposta.Erro> dataErrada = dataErrada(pedido);
+        if (dataErrada.isPresent()) {
+            return recusa(pedido, projetos, dataErrada.get());
         }
-        if (fim.isEmpty() && !vazio(pedido.ate())) {
-            return recusa(pedido, projetos, BuscaResposta.Erro.FINAL_ERRADA);
-        }
-        String texto = pedido.texto() == null ? "" : pedido.texto();
-        return switch (busca.busca(new Busca.Pedido(texto, projeto, inicio.orElse(null), fim.orElse(null), pagina))) {
+        return switch (busca.busca(new Busca.Pedido(pedido.texto() == null ? "" : pedido.texto(), projeto,
+                Endereco.dataEscrita(pedido.de()).orElse(null), Endereco.dataEscrita(pedido.ate()).orElse(null), pagina))) {
             // Mandar o formulário sem palavra é só um começo: a página pede uma, sem tratar como erro.
             case Busca.Recusada(Busca.Problema problema) when problema == Busca.Problema.SEM_PALAVRA ->
                     pagina(HttpStatus.OK, BuscaResposta.de(pedido, projetos, BuscaResposta.Erro.de(problema), null));
@@ -51,6 +43,27 @@ class BuscaController {
             case Busca.Achadas achadas -> pagina(HttpStatus.OK,
                     BuscaResposta.de(pedido, projetos, null, BuscaResposta.resultados(pedido, pagina, achadas)));
         };
+    }
+
+    /** Nulo para todos. */
+    private static Long projeto(BuscaPedido pedido, Map<Long, NomeDoProjeto> projetos) {
+        if (vazio(pedido.projeto())) {
+            return null;
+        }
+        long projeto = Endereco.projeto(pedido.projeto());
+        if (!projetos.containsKey(projeto)) {
+            throw Endereco.projetoNaoEncontrado();
+        }
+        return projeto;
+    }
+
+    /** Sem data é não filtrar; mal escrita é que é erro. */
+    private static Optional<BuscaResposta.Erro> dataErrada(BuscaPedido pedido) {
+        if (!vazio(pedido.de()) && Endereco.dataEscrita(pedido.de()).isEmpty()) {
+            return Optional.of(BuscaResposta.Erro.INICIAL_ERRADA);
+        }
+        return !vazio(pedido.ate()) && Endereco.dataEscrita(pedido.ate()).isEmpty()
+                ? Optional.of(BuscaResposta.Erro.FINAL_ERRADA) : Optional.empty();
     }
 
     private static boolean vazio(String campo) {
