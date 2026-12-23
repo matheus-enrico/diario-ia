@@ -40,17 +40,34 @@ final class ArquivoDoBanco implements AutoCloseable {
         try {
             Path caminho = caminhoReal(pedido.toAbsolutePath());
             Path arquivoDaTrava = irmao(caminho, ".trava");
+            confereArquivoComum(caminho);
+            confereArquivoComum(arquivoDaTrava);
+            confereDono(caminho);
             FileLock trava = trava(arquivoDaTrava);
             if (trava == null) {
                 throw new FalhaDeInicio("Outra cópia do programa já está usando o banco " + pedido
                         + ". Feche a outra ou escolha outro arquivo em SQLITE_ARQUIVO.");
             }
+            return prepara(new ArquivoDoBanco(caminho, trava), arquivoDaTrava);
+        } catch (IOException e) {
+            throw naoAbre(pedido, e);
+        }
+    }
+
+    /** Com a trava já na mão: qualquer falha daqui em diante a solta, para uma nova tentativa não esbarrar nela. */
+    private static ArquivoDoBanco prepara(ArquivoDoBanco reservado, Path arquivoDaTrava) throws IOException {
+        boolean pronto = false;
+        try {
+            Path caminho = reservado.caminho;
             criaSoDoDono(caminho);
             List.of(caminho, irmao(caminho, "-wal"), irmao(caminho, "-shm"), arquivoDaTrava)
                     .forEach(ArquivoDoBanco::fechaParaOsOutros);
-            return new ArquivoDoBanco(caminho, trava);
-        } catch (IOException e) {
-            throw naoAbre(pedido, e);
+            pronto = true;
+            return reservado;
+        } finally {
+            if (!pronto) {
+                reservado.close();
+            }
         }
     }
 
@@ -69,6 +86,31 @@ final class ArquivoDoBanco implements AutoCloseable {
         return Files.exists(pedido, LinkOption.NOFOLLOW_LINKS)
                 ? pedido.toRealPath()
                 : pedido.getParent().toRealPath().resolve(pedido.getFileName());
+    }
+
+    /** Antes de abrir: abrir uma fila esperaria para sempre alguém do outro lado. */
+    private static void confereArquivoComum(Path arquivo) throws IOException {
+        if (Files.exists(arquivo, LinkOption.NOFOLLOW_LINKS) && !atributos(arquivo).isRegularFile()) {
+            throw new FalhaDeInicio(arquivo + " não é um arquivo comum, e o programa precisa que seja. Confira o que ele é"
+                    + " e tire-o dali, ou escolha outro arquivo em SQLITE_ARQUIVO.");
+        }
+    }
+
+    /** O diário não pode ser gravado onde outra pessoa lê, e só o dono do arquivo consegue fechá-lo. */
+    private static void confereDono(Path banco) throws IOException {
+        if (Files.exists(banco, LinkOption.NOFOLLOW_LINKS) && deOutraPessoa(atributos(banco))
+                && !PASTA_DO_DONO.containsAll(atributos(banco).permissions())) {
+            throw new FalhaDeInicio("O banco " + banco + " é de outra pessoa, e outras pessoas deste computador podem"
+                    + " abrir o que for gravado nele. Para usar um banco só seu, escolha outro arquivo em SQLITE_ARQUIVO.");
+        }
+    }
+
+    private static PosixFileAttributes atributos(Path arquivo) throws IOException {
+        return Files.readAttributes(arquivo, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private static boolean deOutraPessoa(PosixFileAttributes arquivo) {
+        return !arquivo.owner().getName().equals(System.getProperty("user.name"));
     }
 
     private static Path irmao(Path caminho, String fim) {
@@ -112,8 +154,7 @@ final class ArquivoDoBanco implements AutoCloseable {
             if (!Files.exists(arquivo, LinkOption.NOFOLLOW_LINKS)) {
                 return;
             }
-            PosixFileAttributes atual = Files.readAttributes(arquivo, PosixFileAttributes.class,
-                    LinkOption.NOFOLLOW_LINKS);
+            PosixFileAttributes atual = atributos(arquivo);
             // Conferido aqui porque a mudança de permissão do Java segue o atalho até quando se pede que não.
             if (atual.isSymbolicLink()) {
                 throw new FileSystemException("é um atalho");
@@ -122,7 +163,7 @@ final class ArquivoDoBanco implements AutoCloseable {
                 return;
             }
             // O root conseguiria mudar o arquivo de outra pessoa, e ela ficaria sem ele.
-            if (!atual.owner().getName().equals(System.getProperty("user.name"))) {
+            if (deOutraPessoa(atual)) {
                 throw new FileSystemException("é de outra pessoa");
             }
             Files.setPosixFilePermissions(arquivo, ARQUIVO_DO_DONO);

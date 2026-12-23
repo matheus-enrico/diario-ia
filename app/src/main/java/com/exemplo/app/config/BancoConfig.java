@@ -42,13 +42,18 @@ class BancoConfig {
     @Bean
     HikariDataSource bancoDeGravacao(ArquivoDoBanco arquivo) {
         HikariDataSource conexoes = conexoes(arquivo, "gravacao", 1);
+        boolean pronto = false;
         try {
             confereEscrita(conexoes);
             atualizaEsquema(conexoes);
+            pronto = true;
             return conexoes;
         } catch (SQLException | RuntimeException e) {
-            conexoes.close();
             throw ArquivoDoBanco.naoAbre(pedido, e);
+        } finally {
+            if (!pronto) {
+                conexoes.close();
+            }
         }
     }
 

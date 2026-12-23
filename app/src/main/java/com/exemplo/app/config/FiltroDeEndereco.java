@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.catalina.AccessLog;
 import org.apache.catalina.connector.Request;
@@ -20,8 +21,9 @@ import org.apache.catalina.valves.ValveBase;
  */
 class FiltroDeEndereco extends ValveBase implements AccessLog {
 
-    private static final Pattern DAQUI = Pattern.compile("(?:localhost|127\\.0\\.0\\.1|\\[::1])(?::\\d{1,5})?",
+    private static final Pattern DAQUI = Pattern.compile("(?:localhost|127\\.0\\.0\\.1|\\[::1])(?::(\\d{1,5}))?",
             Pattern.CASE_INSENSITIVE);
+    private static final int MAIOR_PORTA = 65535;
     private static final Map<String, String> PROTECAO = Map.of(
             "Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
                     + "base-uri 'none'; frame-ancestors 'none'",
@@ -77,10 +79,19 @@ class FiltroDeEndereco extends ValveBase implements AccessLog {
     /** Usa os cabeçalhos crus: o nome que o Tomcat calcula pode vir de outro lugar do pedido. */
     private static boolean aceita(HttpServletRequest pedido) {
         List<String> hosts = Collections.list(pedido.getHeaders("Host"));
-        if (hosts.size() != 1 || !DAQUI.matcher(hosts.getFirst()).matches()) {
+        if (hosts.size() != 1 || !eDaqui(hosts.getFirst())) {
             return false;
         }
         String endereco = "http://" + hosts.getFirst();
         return Collections.list(pedido.getHeaders("Origin")).stream().allMatch(endereco::equalsIgnoreCase);
+    }
+
+    private static boolean eDaqui(String host) {
+        Matcher partes = DAQUI.matcher(host);
+        if (!partes.matches()) {
+            return false;
+        }
+        String porta = partes.group(1);
+        return porta == null || Integer.parseInt(porta) >= 1 && Integer.parseInt(porta) <= MAIOR_PORTA;
     }
 }

@@ -31,7 +31,8 @@ class ProtecaoTests extends TesteDoDiario {
 
         for (String rota : ROTAS) {
             for (String host : List.of("mau.exemplo", "mau.exemplo:8080", "localhost.mau.exemplo", "127.0.0.1.mau.exemplo",
-                    "localhost.", "127.0.0.2", "0.0.0.0", "[::2]:8080", "192.168.0.10:8080", "mau.localhost")) {
+                    "localhost.", "127.0.0.2", "0.0.0.0", "[::2]:8080", "192.168.0.10:8080", "mau.localhost",
+                    "localhost:0", "localhost:65536", "127.0.0.1:99999", "[::1]:99999", "localhost:")) {
                 recusa(pede("GET", rota, "Host: " + host), rota + " com Host " + host);
             }
             for (String origem : List.of("http://mau.exemplo", "null", "https://localhost:8080", "http://localhost",

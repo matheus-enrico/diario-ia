@@ -71,6 +71,24 @@ class ErrosDeInicioTests {
     }
 
     @Test
+    void inicioQueFalhaNaoDeixaTravaNemConexaoAberta() throws IOException {
+        Path banco = Files.writeString(lugar.resolve("texto.db"), "isto não é um banco de dados, só um texto ".repeat(9));
+        UnixOperatingSystemMXBean sistema = (UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        assertThatThrownBy(() -> liga("--SQLITE_ARQUIVO=" + banco).close()).isInstanceOf(Exception.class);
+
+        long antes = sistema.getOpenFileDescriptorCount();
+        for (int i = 0; i < 10; i++) {
+            assertThatThrownBy(() -> liga("--SQLITE_ARQUIVO=" + banco).close()).isInstanceOf(Exception.class);
+        }
+
+        assertThat(sistema.getOpenFileDescriptorCount()).isLessThan(antes + 10);
+        Files.delete(banco);
+        try (ConfigurableApplicationContext depois = liga("--SQLITE_ARQUIVO=" + banco)) {
+            assertThat(depois.isRunning()).isTrue();
+        }
+    }
+
+    @Test
     void segundaCopiaNaoLigaEAPrimeiraContinua(CapturedOutput saida) throws IOException {
         Path banco = Files.createDirectory(lugar.resolve("dados")).resolve("diario.db");
         Path atalho = Files.createSymbolicLink(lugar.resolve("atalho"), banco.getParent()).resolve("diario.db");
