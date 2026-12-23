@@ -1,8 +1,12 @@
 package com.exemplo.app.model;
 
+import java.util.regex.Pattern;
+
 /**
- * As aspas abertas num ponto do texto. Anda só para a frente e vê cada letra uma vez. Conhece as de fora e, dentro delas, mais
- * umas: com aspas dentro de aspas o texto já é difícil, e só falta saber se há mesmo um valor ali.
+ * As aspas abertas num ponto do texto. Anda só para a frente e vê cada letra uma vez. Conhece só as de fora: com
+ * aspas dentro de aspas o texto já é difícil.
+ *
+ * <p>Nem toda aspa é do terminal: a de "don't" e a de {@code 5"} não abrem nada, e com elas no texto a leitura já não é certa.
  */
 final class Aspas {
 
@@ -10,11 +14,15 @@ final class Aspas {
     /** Como se escreve no terminal uma aspa simples dentro de aspas simples. */
     private static final String ESCAPADA = "'\\''";
 
+    /** Colada depois de uma palavra ou de um número. Em {@code -d'x'} e {@code f'x'}, é aspa mesmo. */
+    private static final Pattern SOLTA = Pattern.compile("(?:(?<=\\p{N})[\"']|(?<=\\p{L})'(?!\\\\''))"
+            + "(?<!(?<!\\S)-[\\w-]{0,30}.)(?<!(?<![\\p{L}\\p{N}_])[bfruBFRU].)");
+
     private final String texto;
     private int posicao;
     private int abriu = NENHUMA;
-    private char dentro;
     private boolean misturadas;
+    private boolean duvidosas;
     private int procurada = NENHUMA;
     private int fechamento;
 
@@ -26,13 +34,28 @@ final class Aspas {
         return letra == '"' || letra == '\'' || letra == '`';
     }
 
+    static boolean solta(String texto, int posicao) {
+        return SOLTA.matcher(texto).region(posicao, texto.length()).useTransparentBounds(true).lookingAt();
+    }
+
+    /** Se fecha umas aspas simples no meio de uma palavra, como "don't": as que estavam abertas talvez não fossem do terminal. */
+    static boolean noMeioDePalavra(String texto, int posicao) {
+        return texto.charAt(posicao) == '\'' && posicao > 0 && posicao + 1 < texto.length()
+                && Character.isLetter(texto.charAt(posicao - 1)) && Character.isLetter(texto.charAt(posicao + 1));
+    }
+
+    /** Em {@code $'it\'s'}, a barra vale também entre aspas simples. */
+    static boolean comCifrao(String texto, int posicao) {
+        return posicao > 0 && texto.charAt(posicao) == '\'' && texto.charAt(posicao - 1) == '$';
+    }
+
     Aspas ate(int fim) {
         while (posicao < Math.min(fim, texto.length())) {
             boolean escapada = escapa(posicao, abriu);
             posicao += escapada ? 1 : 0;
             char letra = posicao < texto.length() ? texto.charAt(posicao) : '\n';
             if (aspas(letra)) {
-                muda(letra, escapada);
+                muda(escapada);
             } else if (letra == '(' && abriu >= 0 && texto.charAt(posicao - 1) == '$') {
                 // Em "$(x "y")", o terminal conta as aspas de novo dentro dos parênteses.
                 misturadas = true;
@@ -42,24 +65,17 @@ final class Aspas {
         return this;
     }
 
-    private void muda(char letra, boolean escapada) {
+    private void muda(boolean escapada) {
         if (abriu == NENHUMA) {
-            abriu = escapada ? NENHUMA : posicao;
+            boolean solta = !escapada && solta(texto, posicao);
+            duvidosas |= solta || comCifrao(texto, posicao);
+            abriu = escapada || solta ? NENHUMA : posicao;
         } else if (!escapada && acaba(posicao, abriu)) {
+            duvidosas |= noMeioDePalavra(texto, posicao);
             abriu = NENHUMA;
-            dentro = 0;
         } else {
             misturadas = true;
-            mudaDentro(letra);
-        }
-    }
-
-    private void mudaDentro(char letra) {
-        posicao += texto.startsWith(ESCAPADA, posicao) ? ESCAPADA.length() - 1 : 0;
-        if (dentro == 0) {
-            dentro = letra;
-        } else if (dentro == letra) {
-            dentro = 0;
+            posicao += texto.startsWith(ESCAPADA, posicao) ? ESCAPADA.length() - 1 : 0;
         }
     }
 
@@ -77,15 +93,14 @@ final class Aspas {
         return abriu;
     }
 
-    /** Se até ali houve umas dentro das outras, ou se as últimas ainda não fecharam. */
+    /** Se até ali houve umas dentro das outras ou alguma que talvez não seja do terminal, ou se as últimas não fecharam. */
     boolean confusas() {
-        return misturadas || abriu >= 0;
+        return misturadas || duvidosas || abriu >= 0;
     }
 
-    /** Se as aspas daquela posição fecham umas que já estavam abertas. */
+    /** Se as aspas daquela posição fecham umas que já estavam abertas. Só vale num texto sem aspas confusas. */
     boolean fecha(int aspas) {
-        char letra = texto.charAt(aspas);
-        return abriu >= 0 && (letra == dentro || letra == texto.charAt(abriu) && !escapa(aspas - 1, abriu));
+        return abriu >= 0 && texto.charAt(aspas) == texto.charAt(abriu);
     }
 
     /** Onde fecham as que abriram ali, ou {@link #NENHUMA}. Lê até lá: só serve a quem depois segue dali, sem voltar. */

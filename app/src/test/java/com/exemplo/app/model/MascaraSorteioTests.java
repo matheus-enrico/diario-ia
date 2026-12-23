@@ -104,17 +104,24 @@ class MascaraSorteioTests {
     }
 
     private static void confereComum(long semente) {
-        Random acaso = new Random(semente);
+        String cru = comum(new Random(semente));
+        assertThat(esconde(cru)).as("semente %d", semente).isEqualTo(cru);
+    }
+
+    static String comum(Random acaso) {
         StringBuilder texto = new StringBuilder(um(acaso, COMUNS));
         for (int i = acaso.nextInt(4); i > 0; i--) {
             texto.append(um(acaso, List.of(" && ", "; ", "\n", " | "))).append(um(acaso, COMUNS));
         }
-        String cru = acaso.nextInt(3) == 0 ? dentroDeOutroComando(acaso, texto.toString()) : texto.toString();
-        assertThat(esconde(cru)).as("semente %d", semente).isEqualTo(cru);
+        return acaso.nextInt(3) == 0 ? dentroDeOutroComando(acaso, texto.toString()) : texto.toString();
     }
 
     private static void confereSimples(long semente) {
-        Random acaso = new Random(semente);
+        Texto texto = simples(new Random(semente));
+        assertThat(esconde(texto.cru())).as("semente %d, texto: %s", semente, texto.cru()).isEqualTo(texto.esperado());
+    }
+
+    static Texto simples(Random acaso) {
         String nome = um(acaso, ANTES_DO_NOME) + um(acaso, NOMES) + um(acaso, DEPOIS_DO_NOME);
         String antes = um(acaso, ANTES_SIMPLES);
         Texto texto = new Texto(antes, antes);
@@ -127,8 +134,7 @@ class MascaraSorteioTests {
             });
         }
         String depois = um(acaso, DEPOIS_SIMPLES);
-        assertThat(esconde(texto.cru() + depois)).as("semente %d, texto: %s", semente, texto.cru() + depois)
-                .isEqualTo(texto.esperado() + depois);
+        return texto.mais(new Texto(depois, depois));
     }
 
     private static Texto valorSimples(Random acaso) {
@@ -153,7 +159,17 @@ class MascaraSorteioTests {
     }
 
     private static void confereDificil(long semente) {
-        Random acaso = new Random(semente);
+        String cru = dificil(new Random(semente));
+        String limpo = esconde(cru);
+        assertThat(sobrou(limpo) || !limpo.contains("[OCULTO]"))
+                .as("semente %d, texto: %s%nficou: %s", semente, cru, limpo).isFalse();
+    }
+
+    static boolean sobrou(String limpo) {
+        return SOBRA.matcher(limpo).find();
+    }
+
+    static String dificil(Random acaso) {
         String forma = um(acaso, acaso.nextInt(4) > 0 ? COM_NOME : SEM_NOME)
                 .replace("N", um(acaso, ANTES_DO_NOME) + um(acaso, NOMES) + um(acaso, DEPOIS_DO_NOME));
         String repetido = letras(acaso) + "x1" + letras(acaso) + "77xyz";
@@ -168,9 +184,7 @@ class MascaraSorteioTests {
         for (int nivel = acaso.nextInt(4); nivel > 1; nivel--) {
             cru = acaso.nextInt(3) == 0 ? "X=\"$(" + cru + ")\" b \"c d\"" : dentroDeOutroComando(acaso, cru);
         }
-        String limpo = esconde(cru);
-        assertThat(SOBRA.matcher(limpo).find() || !limpo.contains("[OCULTO]"))
-                .as("semente %d, texto: %s%nficou: %s", semente, cru, limpo).isFalse();
+        return cru;
     }
 
     private static String pedaco(Random acaso, char letra, String repetido, Optional<String> repete) {
@@ -191,7 +205,7 @@ class MascaraSorteioTests {
         return TextoSeguro.de(new TextoCru(texto)).valor();
     }
 
-    private record Texto(String cru, String esperado) {
+    record Texto(String cru, String esperado) {
 
         Texto mais(Texto outro) {
             return new Texto(cru + outro.cru, esperado + outro.esperado);

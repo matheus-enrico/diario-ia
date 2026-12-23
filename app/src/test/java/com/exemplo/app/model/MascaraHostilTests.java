@@ -59,6 +59,7 @@ class MascaraHostilTests {
                 "pwd:\n- ", "pwd:\n- a\n", "pwd: |\n a\n", "pwd: |\n", "-d \"pwd=a", "-d \"pwd=a\" ",
                 "\\'a", "'a\\'", "x'a", "pwd=a'b\n", "curl -4u",
                 "$(", "\"$(", "$(pwd=a \"", "pwd=(", "pwd=(a ", "pwd={\"", "setHeader(\"Authorization\", \"", "curl -u ana:\"",
+                "5\" \"pwd: \" ", "it's", "$'", "it's 'pwd: ' ", "-u\"a\"", "-u\"-u ", "-u 'a \"", "-u$(a", "-u`a", "\\\"pwd: \\\"",
                 "- --pwd\n", "[--pwd, ", "authorization-", "eyJ-", "eyJa.b",
                 "npm_a", "npm_a1b2c3_", "https://a:8080/", "https://a:80@", "pwd=\\\"a\\\\\\\"", "\"pwd='a ", "x -",
                 "pwd: | # a\n ", "pwd: | # a\n  a\n", "pwd: #", "pwd: | # ", "pwd: | ", "pwd:\n ",

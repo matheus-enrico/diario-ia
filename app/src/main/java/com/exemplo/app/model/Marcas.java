@@ -28,6 +28,11 @@ final class Marcas {
         this.texto = texto;
     }
 
+    /** O texto inteiro vai sumir: não adianta procurar mais nada. */
+    boolean tudo() {
+        return tudo;
+    }
+
     void marca(Faixa valor) {
         if (valor.equals(Faixa.TUDO)) {
             tudo = true;

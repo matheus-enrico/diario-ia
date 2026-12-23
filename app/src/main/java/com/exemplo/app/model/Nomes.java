@@ -26,9 +26,11 @@ final class Nomes {
     private static final Pattern MARCACAO = Pattern.compile("[*_`]{1,5}+(?=\\s|\\z)");
     /**
      * Ler a pasta atual não é dar nome a uma senha, venha o que vier depois: {@code $PWD}, {@code ${OLDPWD}}, {@code $(pwd)} e
-     * {@code $(cd x && pwd)}. Em minúsculas, {@code $pwd = "x"} é uma variável qualquer, e {@code `pwd`: x}, um nome em Markdown.
+     * {@code $(cd x && pwd)}. Também não é mostrá-la, em {@code "pwd: $(pwd)"}. Em minúsculas, {@code $pwd = "x"} é uma variável qualquer, e {@code `pwd`: x}, um nome em Markdown.
      */
     private static final Pattern PASTA_ATUAL = Pattern.compile("(?<=\\$\\{?(?:OLD)?)PWD(?!\\w)"
+            + "|(?<![\\p{L}\\p{N}_-])(?i:pwd)\\s?[=:]\\s?[\\\\\"']*+(?:\\$\\{?(?:OLD)?PWD}?|\\$\\(pwd(?:\\s-[LP])?\\)|`pwd`)"
+            + "[\\\\\"']*+(?=[\\s;&|,)]|\\z)"
             + "|(?<=\\$\\(\\s?|[;&|]\\s{0,3})pwd(?=(?:\\s-[LP])?\\s?\\))"
             + "|(?<=\\$\\{?)pwd(?![\\w.\\[-]|[\"'}\\s]{0,20}+=)"
             + "|(?<=`)pwd(?=`(?:/|[\"']?\\s?(?::|[!=]?=)\\s?[\"']?(?:/|`pwd`)))");
@@ -38,6 +40,8 @@ final class Nomes {
     /** Depois de "senha:", o que só existe em YAML: etiqueta, bloco e comentário. */
     private static final Pattern YAML = Pattern.compile("[ \\t]*+(?:[!&][\\w!./-]*+[ \\t]++\\S|[|>][+\\d-]{0,2}+[ \\t]*+(?:#|\\r?+\\n|\\\\)"
             + "|#[^\\n]{0,200}+\\n)");
+    /** Em {@code --token abc\":}, "abc" é o valor, e não o resto do nome. */
+    private static final Pattern VALOR_DEPOIS_DO_ESPACO = Pattern.compile("[ \\t]++[^\\s:=+?!|]");
     private static final Pattern ESPACOS = Pattern.compile("(?:[ \\t]|\\\\\\r?+\\n)*+");
     private static final Pattern LINHAS = Pattern.compile("\\s*+");
     private static final Pattern ESQUEMA = Pattern.compile("(?:bearer|basic|token|apikey|negotiate)[ \\t]++", Pattern.CASE_INSENSITIVE);
@@ -61,7 +65,7 @@ final class Nomes {
     void marca(Marcas marcas) {
         Matcher nome = NOME.matcher(texto);
         int i = 0;
-        while (i <= texto.length() && nome.find(i)) {
+        while (!marcas.tudo() && i <= texto.length() && nome.find(i)) {
             i = valor.fim(PASTA_ATUAL, nome.start());
             if (i < 0) {
                 Faixa segredo = valor.comeca(LINHA_DE_ARQUIVO, nome.end()) ? Faixa.nada(nome.end()) : segredo(nome);
@@ -73,7 +77,8 @@ final class Nomes {
 
     private Faixa segredo(Matcher nome) {
         int palavra = comecoDaPalavra(nome.start());
-        int sinal = valor.fim(SINAL, nome.end());
+        boolean opcao = valor.letra(palavra) == '-' && valor.comeca(VALOR_DEPOIS_DO_ESPACO, nome.end());
+        int sinal = opcao ? -1 : valor.fim(SINAL, nome.end());
         boolean credencial = nome.group("credencial") != null;
         if (credencial && valor.comeca(CREDENCIAL_SEPARADA, nome.end())) {
             return Faixa.TUDO;
@@ -111,14 +116,14 @@ final class Nomes {
         int embaixo = valor.fim(LINHAS, depois);
         int aoLado = valor.fim(ESPACOS, depois);
         boolean outraLinha = embaixo > aoLado && embaixo < texto.length();
-        if (outraLinha && Aspas.aspas(valor.letra(embaixo)) && (!doisPontos || daParaLer(sinal, embaixo))) {
+        if (outraLinha && Aspas.aspas(valor.letra(embaixo)) && (!doisPontos || daParaLer(palavra, sinal, embaixo))) {
             return embaixo;
         }
         return doisPontos && (outraLinha || valor.comeca(YAML, depois)) ? -1 : aoLado;
     }
 
-    private boolean daParaLer(int sinal, int aspas) {
-        return nomeEntreAspas(sinal) || valor.fechaAspas(aspas);
+    private boolean daParaLer(int palavra, int sinal, int aspas) {
+        return nomeEntreAspas(sinal) || valor.fecha(palavra, aspas);
     }
 
     /** Uma letra só pode ser outra coisa, como em {@code ls token:* x}: só é marcação se também estiver antes do nome. */

@@ -8,8 +8,6 @@ import java.util.regex.Pattern;
  */
 final class ComandoDoCurl {
 
-    /** Em "d'água" e "it's", a aspa é da palavra. Em {@code -d'x'}, é do terminal. */
-    private static final Pattern APOSTROFO = Pattern.compile("(?<=(?<![\\p{L}\\p{N}_-])\\p{L}{1,20})'(?=\\p{L})");
     private static final int NENHUM = -1;
     /** Como se escreve no terminal uma aspa simples dentro de aspas simples. */
     private static final String ESCAPADA = "'\\''";
@@ -29,7 +27,7 @@ final class ComandoDoCurl {
     private boolean quebrou;
     private boolean emOutraLinha;
     private boolean talvezOutro;
-    private boolean apostrofo;
+    private boolean duvidosas;
 
     ComandoDoCurl(String texto) {
         this(texto, new ComandoDoCurl(texto, false).ate(texto.length()).tudoFechou());
@@ -42,7 +40,7 @@ final class ComandoDoCurl {
     }
 
     private boolean tudoFechou() {
-        return abertos.isEmpty() && !apostrofo;
+        return abertos.isEmpty() && !duvidosas;
     }
 
     /** Um "curl" dentro do que o outro recebe, como em {@code -d "usa curl; x"}, não encerra o outro. */
@@ -102,10 +100,12 @@ final class ComandoDoCurl {
 
     private void abreOuFecha(char letra, char emVolta) {
         if (letra == (emVolta == '(' ? ')' : emVolta) && !abertos.isEmpty()) {
+            duvidosas |= Aspas.noMeioDePalavra(texto, posicao);
             fecha();
         } else if (abre(letra, emVolta)) {
-            apostrofo |= APOSTROFO.matcher(texto).region(posicao, texto.length()).useTransparentBounds(true).lookingAt();
-            abertos.append(letra);
+            boolean solta = Aspas.solta(texto, posicao);
+            duvidosas |= solta || Aspas.comCifrao(texto, posicao);
+            abertos.append(solta ? "" : letra);
         } else {
             contaAspas(letra);
         }

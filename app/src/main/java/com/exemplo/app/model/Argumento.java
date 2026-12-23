@@ -7,13 +7,13 @@ final class Argumento {
 
     static final int NENHUM = -1;
 
-    private static final Pattern ESPACOS = Pattern.compile("(?:[ \\t]|\\\\\\r?+\\n)++");
+    private static final Pattern ESPACOS = Pattern.compile("(?:[ \\t]|\\\\++\\r?+\\n)++");
     private static final Pattern FECHA_ASPAS = Pattern.compile("(?:\\\\*+[\"'`])++");
     /** Numa lista, a palavra seguinte vem depois de uma vírgula ou, em YAML, na linha de baixo. */
     private static final Pattern VIRGULA = Pattern.compile("\\s*+,\\s*+");
     private static final Pattern LINHA_DE_BAIXO = Pattern.compile("[ \\t]*+\\r?+(?:\\n|\\\\n)[ \\t]*+-[ \\t]++");
-    /** Outra opção, ou o fim do comando. */
-    private static final Pattern SEM_VALOR = Pattern.compile("[&|;<>),]|\\s|\\z|(?:\\\\*+[\"'`])*+-(?:-[A-Za-z][\\w-]*+|[A-Za-z]{1,3}+)"
+    /** Outra opção, ou o fim do comando. A vírgula pode ser o começo do valor, se há algo colado nela. */
+    private static final Pattern SEM_VALOR = Pattern.compile("[&|;<>)]|,(?:[\\s\"'`]|\\z)|\\s|\\z|(?:\\\\*+[\"'`])*+-(?:-[A-Za-z][\\w-]*+|[A-Za-z]{1,3}+)"
             + "(?=[=,\\s\"'`\\\\]|\\z)");
 
     private final Valor valor;

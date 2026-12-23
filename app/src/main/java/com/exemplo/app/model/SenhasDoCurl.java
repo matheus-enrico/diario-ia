@@ -9,6 +9,9 @@ final class SenhasDoCurl {
     /** Antes do "u" só vêm letras de opções sem valor: em {@code -DbaseUrl}, o que vem depois do "D" é o valor dele. */
     private static final Pattern CURL = Pattern.compile("(?:(?<![^\\s;&|(/\\\\\"'`,\\[{>])|(?<=\\\\[nrt]))"
             + "(?:(?<curl>(?i:curl(?:\\.exe)?)(?![\\w.-]))|-[0-9#aBfgGiIjJklLMnNOpqRsSvVZ]*+[uU]|--(?:proxy-)?+user(?![\\w-]))");
+    /** Só há senha se a palavra da opção chega a um ":". Entre aspas, ela pode ter espaços. Em "+%H:%M", é a hora do date. */
+    private static final Pattern PESSOA = Pattern.compile("(?!\\\\*+[\"']?+\\+[\"']?+%)(?:\\$\\([^():]*+\\)|`[^`:]*+`|\\\\*+\"[^\":]*+\"|\\\\*+'[^':]*+'"
+            + "|\\\\[^\"']|[^\\s\"':]){0,200}+(?:\\\\*+\"[^\":]*+|\\\\*+'[^':]*+)?+:");
     /** O docker também tem "-u", sem segredo. */
     private static final Pattern PESSOA_E_GRUPO = Pattern.compile("\\\\*+[\"']?+(?:\\d++|\\$\\(id -u\\)|\\$\\w++):(?:\\d++|\\$\\(id -g\\)|\\$\\w++)"
             + "(?=[\\s\"'\\\\]|\\z)");
@@ -30,7 +33,7 @@ final class SenhasDoCurl {
     void marca(Marcas marcas) {
         Matcher achado = CURL.matcher(texto);
         int i = 0;
-        while (i <= texto.length() && achado.find(i)) {
+        while (!marcas.tudo() && i <= texto.length() && achado.find(i)) {
             i = achado.end();
             if (achado.group("curl") != null) {
                 comando.comeca(achado.start());
@@ -50,6 +53,9 @@ final class SenhasDoCurl {
         int seguinte = argumento.seguinte(opcao, fim);
         int colada = valor.letra(fim) == '=' ? fim + 1 : fim;
         int inicio = seguinte == Argumento.NENHUM ? colada : seguinte;
+        if (!valor.comeca(PESSOA, inicio)) {
+            return Faixa.nada(fim);
+        }
         int fimDoGrupo = comando.talvezAcabou() ? valor.fim(PESSOA_E_GRUPO, inicio) : -1;
         if (fimDoGrupo >= 0) {
             return Faixa.nada(fimDoGrupo);

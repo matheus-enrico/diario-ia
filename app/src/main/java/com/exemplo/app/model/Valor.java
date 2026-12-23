@@ -1,5 +1,7 @@
 package com.exemplo.app.model;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,7 +20,7 @@ final class Valor {
     /** Depois das aspas que já estavam abertas, o texto acaba ou vem outra coisa. Colado, seria o resto do valor. */
     private static final Pattern FIM_DO_TEXTO = Pattern.compile("(?:\\\\*+[\"'`])*+(?:[\\s,;:.)\\]}&|<>]|\\\\++[nrt]|\\z)");
     /** Em {@code """x"""}, as duas primeiras aspas não são um valor vazio. */
-    private static final Pattern VAZIO = Pattern.compile("(?:(\\\\*+[\"'`])\\1(?!\\1\\s*+\\S)|\\[\\s*+]|\\(\\s*+\\)|\\{\\s*+})" + FIM_DO_TEXTO);
+    private static final Pattern VAZIO = Pattern.compile("(?:('\\\\''|\\\\*+[\"'`])\\1(?!\\1\\s*+\\S)|\\[\\s*+]|\\(\\s*+\\)|\\{\\s*+})" + FIM_DO_TEXTO);
     private static final Pattern NADA = Pattern.compile("(?:\\s|\\\\++[nrt])*+\\z");
     /** As das aspas, e as quebras de linha escritas com letras, como em {@code printf "Senha:\n"}. */
     private static final Pattern BARRAS = Pattern.compile("(?:\\\\++[nrt])*+\\\\*+");
@@ -28,21 +30,34 @@ final class Valor {
     /** {@code -e "}, {@code --set="} e {@code X="}. Em {@code su -c "}, pode ser um comando. */
     private static final Pattern RECEBE_UM_VALOR = Pattern.compile("(?:=|(?<!\\S)-(?:-[\\w-]++|\\w*[\\w&&[^c]])[ \\t]++)$");
     private static final int ANTES = 80;
+    /** Só pontuação, e nada depois: não há valor ali, estejam as aspas como estiverem. */
+    private static final Pattern SEM_VALOR = Pattern.compile("[.:;,&|<>]*+(?:\\s|\\z)");
+    private static final Pattern UMA_ASPA = Pattern.compile("'\\\\''|\\\\*+[\"'`]");
+    /** Como fica uma aspa que abre: nada colado antes, e algo colado depois. */
+    private static final Pattern ABRE = Pattern.compile("(?<=^|[\\s=(\\[{,:;|&$<>+\"'`]|(?<![\\p{L}\\p{N}_])[bfruBFRU])"
+            + "(?:'\\\\''|\\\\*+[\"'`])(?![\\s;&|),]|\\z)");
+    private static final int PERTO = 100;
 
     private final String texto;
     private final Aspas aspas;
     private final boolean caminho;
+    private final boolean duvidosas;
 
     Valor(String texto, boolean caminho) {
         this.texto = texto;
         this.aspas = new Aspas(texto);
         this.caminho = caminho;
+        this.duvidosas = TextoDificil.aspasConfusas(texto);
     }
 
-    /** @param palavra onde começa a palavra que tem o nome do valor */
+    /**
+     * Se há um valor ali depende só do que está em volta. As aspas do texto anterior dizem onde ele acaba, e se dá para confiar.
+     *
+     * @param palavra onde começa a palavra que tem o nome do valor
+     */
     Faixa le(int palavra, int inicio) {
         aspas.ate(inicio);
-        if (comeca(VAZIO, inicio) && (aspas.abriu() >= 0 || !coladoEmAspas(inicio + 2))) {
+        if (comeca(SEM_VALOR, inicio) || comeca(VAZIO, inicio) && !coladoEmAspas(palavra, inicio + 2)) {
             return Faixa.nada(inicio);
         }
         int depoisDasBarras = fim(BARRAS, inicio);
@@ -50,21 +65,36 @@ final class Valor {
         if (!Aspas.aspas(letra(depoisDasBarras))) {
             return aspas.abriu() < 0 ? solto(inicio) : entreAspas(palavra, inicio);
         }
-        if (aspas.fecha(depoisDasBarras)) {
+        if (fecha(palavra, depoisDasBarras)) {
             return comeca(FIM_DO_TEXTO, depoisDasBarras + 1) ? Faixa.nada(inicio) : Faixa.TUDO;
         }
         return comBarras ? Faixa.TUDO : comAspas(inicio);
     }
 
     /** Se ali fecham as aspas que já estavam abertas, como em {@code read -p "Senha: "}. */
-    boolean fechaAspas(int posicao) {
+    boolean fecha(int palavra, int posicao) {
         aspas.ate(posicao);
-        return Aspas.aspas(letra(posicao)) && aspas.fecha(posicao);
+        return Aspas.aspas(letra(posicao)) && (duvidosas ? abriuPerto(palavra, posicao) : aspas.fecha(posicao));
+    }
+
+    /** Se, na linha do nome, a aspa igual mais próxima parece abrir. Não conta com nada do que veio antes dessa linha. */
+    private boolean abriuPerto(int palavra, int posicao) {
+        int desde = palavra;
+        while (posicao - desde < PERTO && desde > 0 && letra(desde - 1) != '\n') {
+            desde--;
+        }
+        Map<String, Integer> ultimas = new HashMap<>();
+        Matcher aspa = UMA_ASPA.matcher(texto).region(desde, texto.length());
+        while (aspa.find() && aspa.end() <= posicao) {
+            ultimas.put(aspa.group(), aspa.start());
+        }
+        Integer anterior = ultimas.get(aspa.group());
+        return anterior != null && comeca(ABRE, anterior);
     }
 
     /** Em {@code ""'x'}, o terminal junta os dois pedaços. */
-    private boolean coladoEmAspas(int posicao) {
-        return Aspas.aspas(letra(posicao));
+    private boolean coladoEmAspas(int palavra, int posicao) {
+        return Aspas.aspas(letra(posicao)) && !fecha(palavra, posicao);
     }
 
     private Faixa solto(int inicio) {
@@ -100,9 +130,6 @@ final class Valor {
         int fecha = aspas.fechamentoDasDeFora();
         int limite = fecha < 0 ? texto.length() : fecha;
         Matcher solto = SOLTO.matcher(texto).region(inicio, limite);
-        if (comeca(NADA, inicio, limite)) {
-            return Faixa.nada(inicio);
-        }
         if (!solto.lookingAt() || !acabaEm(aspas.abriu(), fecha)) {
             return Faixa.TUDO;
         }

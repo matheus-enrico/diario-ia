@@ -66,6 +66,8 @@ class MascaraTabelaTests {
     private static final List<String> COMANDOS = List.of("sh -c 'F'", "sh -c \"F\"", "bash -lc 'x F'", "bash -lc \"x F\"");
 
     private final List<String> falhas = new ArrayList<>();
+    /** Recebe também cada texto da tabela, ainda com o §, e o segredo dele. */
+    BiConsumer<String, String> aCadaCaso = (texto, segredo) -> { };
     private int casos;
 
     @Test
@@ -134,6 +136,7 @@ class MascaraTabelaTests {
 
     private void confere(String texto, String segredo, boolean dificil) {
         casos++;
+        aCadaCaso.accept(texto, segredo);
         String limpo = TextoSeguro.de(new TextoCru(texto.replace("§", segredo))).valor();
         if (!limpo.equals(dificil ? O : texto.replace("§", O))) {
             falhas.add(texto + " -> " + limpo);
