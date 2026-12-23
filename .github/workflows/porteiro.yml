@@ -25,14 +25,14 @@ defaults:
     shell: bash
 
 jobs:
-  # Duas metades ao mesmo tempo, em máquinas separadas: testar os testes levava mais da metade da espera.
+  # Testar os testes (mutacoes) roda uma vez, no PR final para a main: em cada tarefa, levava mais tempo que construir.
   conferir:
     strategy:
       fail-fast: false
       matrix:
-        metade: [produto, mutacoes]
+        metade: ${{ fromJSON(github.base_ref == 'main' && '["produto","mutacoes"]' || '["produto"]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,14 +196,14 @@ jobs:
           done 3< <(partes)
           exit $erros
 
-  # O nome que as regras do GitHub exigem. Só fica verde se as duas metades ficaram.
+  # O nome que as regras do GitHub exigem. Só fica verde se tudo o que rodou acima ficou.
   testes:
     needs: conferir
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: As duas metades passaram?
+      - name: Tudo passou?
         env:
           RESULTADO: ${{ needs.conferir.result }}
         run: |
