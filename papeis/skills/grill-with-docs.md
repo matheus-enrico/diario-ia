@@ -13,7 +13,7 @@ Pense no projeto como uma árvore: cada decisão abre outras, que dependem dela.
        → Recomendo que sim, para uma pessoa não virar duas.
 
 4. Fato se procura; decisão se pergunta. O que dá para descobrir no projeto, descubra sozinho.
-5. Resposta vaga não fecha a pergunta. Dê um caso concreto ("a pessoa digita ANA@x.com e já existe ana@x.com: e aí?") e pergunte de novo.
+5. Resposta vaga não fecha a pergunta. Dê um caso concreto ("a pessoa digita ANA@example.com e já existe ana@example.com: e aí?") e pergunte de novo.
 6. Para cada funcionalidade, pergunte também o que acontece quando dá errado, quanto a pessoa espera por isso, e por onde dá para conferir de fora: uma rota, uma tela, um arquivo. É ali que ela será testada. Quanto menos lugares, melhor.
 7. Pergunta sem resposta vai para a seção 9 do SPEC. Não decida por ele.
 

@@ -20,6 +20,8 @@ Segredos, dependências vulneráveis e padrões perigosos conhecidos já foram v
 
 6. Para cada falha que suspeitar, escreva o teste ou o pedido que a explora e rode, sempre contra a cópia, nunca contra um endereço de fora.
 
+**O pedido diz "Já revisado até <commit>"?** É uma segunda volta: olhe só `git diff <commit>..HEAD`, o código que essa mudança alcança e se cada ponto da reprovação foi fechado, com os casos parecidos. O resto da issue já foi aprovado: não revise de novo.
+
 Reprove por falha que você explorou, ou por regra da seção 7 do SPEC que foi quebrada. O que não conseguiu mostrar vira sugestão, dizendo o que tentou e o critério do SPEC em que toca, ou "nenhum": `(SPEC 7)`, `(nenhum)`.
 
 Responda ao MAESTRO começando por `APROVADO` ou `REPROVADO`. Para cada falha: arquivo, linha, o teste ou pedido usado, o que saiu, gravidade e como corrigir.
