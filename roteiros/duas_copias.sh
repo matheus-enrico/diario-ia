@@ -5,7 +5,7 @@ curl -sf --noproxy '*' -m 5 -o /dev/null "$URL_APP/" || { echo "A página não r
 source roteiros/_copia.sh
 
 mkdir "$lugar/registros" "$lugar/dados"
-cp entrada/-home-bruno-blog/*.jsonl "$lugar/registros/"
+cp entrada/-home-ana-blog/*.jsonl "$lugar/registros/"
 # A trava deixada aberta por uma versão antiga: fechar a permissão dela não pode soltá-la.
 install -m 666 /dev/null "$lugar/dados/diario.db.trava"
 primeira=$(porta_livre)

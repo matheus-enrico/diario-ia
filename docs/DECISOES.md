@@ -166,6 +166,18 @@ Limites conhecidos:
 - Projeto cujo nome com o caminho passa de 200 letras aparece cortado, e copiar esse valor em `projeto` não o acha.
 - Pedido JSON-RPC com `params` no formato errado responde 500, com frase nossa: o código vem da biblioteca.
 
+### Escolhas dos limites, das telas e do README (#19)
+- Nada precisou mudar no programa para caber nos limites: com o volume da seção 8, 95% das respostas saíram em até 40 ms (página do dia) e 73 ms (busca e MCP), e 200 MB foram lidos em 12 s. As medidas usam o pior caso da busca: uma palavra que está nas 50.000 mensagens.
+- O `./mvnw` fica em `app/`, ao lado do `pom.xml`, e os comandos do README são dados de lá. O README monta com `-DskipTests`: quem instala não precisa esperar os testes.
+- O README liga ao Claude Code com `--scope user`, para valer em todos os projetos. Alternativa: só na pasta em que o comando é dado, o padrão do Claude Code. Fácil de desfazer: sim.
+- Todos os exemplos de `entrada/` passaram para `/home/ana/...`, pela letra do SPEC. Bruno aparece no texto de uma conversa.
+- O programa liga com `Enable-Native-Access` no manifesto: sem isso, o Java escrevia quatro linhas de aviso em inglês por causa do SQLite.
+
+Limites conhecidos:
+- O campo de data mostra o dia no formato do idioma do navegador, e não no da página: num navegador em inglês, `12/23/2026`.
+- O roteiro da tela estreita e do teclado só roda onde há `navegador`: no GitHub, ele é pulado.
+- No macOS, o README não foi seguido: os comandos são os mesmos, e o dono confirma na entrega.
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

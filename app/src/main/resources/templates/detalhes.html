@@ -14,7 +14,7 @@
     <p><time th:datetime="${detalhes.data()}" th:text="${detalhes.dia()}"></time></p>
     <h2 th:if="${detalhes.titulo() != null}" th:text="${detalhes.titulo()}"></h2>
     <p class="quantidade" th:if="${detalhes.quantidade() != null}" th:text="${detalhes.quantidade()}"></p>
-    <p th:if="${detalhes.quantidade() == null and !detalhes.paginas().fora()}">Nada nesta linha neste dia.</p>
+    <h2 th:if="${detalhes.titulo() == null}">Nada nesta linha neste dia.</h2>
     <p th:if="${detalhes.grupos().isEmpty() and detalhes.paginas().fora()}">Nada ficou fora da contagem neste dia.</p>
     <th:block th:each="grupo : ${detalhes.grupos()}">
         <h3 class="grupo" th:if="${grupo.titulo() != null}" th:text="${grupo.titulo()}"></h3>
