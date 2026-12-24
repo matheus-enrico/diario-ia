@@ -10,6 +10,8 @@ final class Apagados {
 
     /** Só mostram o que apagariam, ou não mexem no arquivo. */
     private static final Pattern SO_MOSTRA = Pattern.compile("-[a-zA-Z]*n[a-zA-Z]*|--dry-run|--cached");
+    /** O repositório não é o da pasta atual. */
+    private static final Pattern OUTRO_LUGAR = Pattern.compile("--git-dir|--work-tree");
     private static final Set<String> OPCOES_DO_FIND = Set.of("-H", "-L", "-P");
     private static final Set<String> COMECO_DO_FILTRO = Set.of("(", "!", ",");
 
@@ -48,13 +50,13 @@ final class Apagados {
         Letras pasta = atual;
         while (verbo < valores.size() && valores.get(verbo).texto().startsWith("-")) {
             String opcao = valores.get(verbo).texto();
-            if (opcao.startsWith("--git-dir") || opcao.startsWith("--work-tree")) {
+            if (OUTRO_LUGAR.matcher(opcao).lookingAt()) {
                 return List.of();
             }
             if ("-C".equals(opcao) && verbo + 1 < valores.size()) {
                 pasta = completos(List.of(valores.get(verbo + 1)), pasta).stream().findFirst().orElse(null);
             }
-            verbo += "-C".equals(opcao) || "-c".equals(opcao) ? 2 : 1;
+            verbo += "-c".equalsIgnoreCase(opcao) ? 2 : 1;
         }
         return verbo >= valores.size() ? List.of()
                 : doVerbo("clean".equals(valores.get(verbo).texto()), valores.subList(verbo + 1, valores.size()), pasta);

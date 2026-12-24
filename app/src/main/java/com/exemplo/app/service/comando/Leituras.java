@@ -44,13 +44,17 @@ final class Leituras {
             if (texto.startsWith("-") && texto.length() > 1) {
                 String opcao = texto.startsWith("--") ? texto : curtaComValor(texto);
                 temPadrao |= PADRAO.matcher(opcao).lookingAt();
-                // O valor de uma curta pode vir colado nela.
-                i += LONGAS_COM_VALOR.contains(opcao) || opcao.length() == 2 && !"--".equals(opcao) ? 1 : 0;
+                i += valorNaSeguinte(opcao) ? 1 : 0;
             } else {
                 arquivos.add(valores.get(i));
             }
         }
-        return temPadrao || arquivos.isEmpty() ? arquivos : arquivos.subList(1, arquivos.size());
+        return arquivos.stream().skip(temPadrao ? 0 : 1).toList();
+    }
+
+    /** O valor de uma opção curta pode vir colado nela. */
+    private static boolean valorNaSeguinte(String opcao) {
+        return LONGAS_COM_VALOR.contains(opcao) || opcao.length() == 2 && !"--".equals(opcao);
     }
 
     /** Em "-rne", só o "-e" leva valor, e o que vier depois dele. Vazia se nenhuma leva. */
