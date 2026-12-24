@@ -25,10 +25,14 @@ while total < 200_000_000:
                            linha("user", f"r{n}", sessao, [{"type": "tool_result", "tool_use_id": f"toolu_{n}", "content": textos[n % 200]}])):
                 total += arquivo.write(pronta)
             n += 1
+# E uma linha que não caberia na memória: é pulada sem atrapalhar as outras.
+with open(f"{pasta}/enorme.jsonl", "w") as arquivo:
+    for _ in range(300): arquivo.write("x" * 1_000_000)
+    arquivo.write("\n")
 print(n)
 PY
 )
-[ "$(du -sm --apparent-size "$lugar/registros" | cut -f1)" -ge 190 ] || falha "Os registros inventados não chegaram a 200 MB."
+[ "$(du -sm --apparent-size "$lugar/registros" | cut -f1)" -ge 476 ] || falha "Os registros inventados não chegaram a 200 MB, mais a linha de 300."
 
 porta=$(porta_livre)
 inicio=$(date +%s%N)
@@ -47,5 +51,6 @@ done
 levou=$((($(date +%s%N) - inicio) / 1000000000))
 [ $vezes -ge 5 ] || falha "A leitura acabou antes de as páginas serem conferidas: $vezes vezes."
 grep -qF "Rodou $acoes outros comandos" "$lugar/pagina" || falha "Esperava $acoes ações. A página: $(pagina_da "$porta")"
+grep -qF 'arquivo enorme.jsonl, linha 1' "$lugar/grande.log" || falha "O log não contou da linha enorme: $(tail -3 "$lugar/grande.log")"
 ! grep -qE 'ERROR|OutOfMemory' "$lugar/grande.log" || { echo "O programa reclamou:"; cat "$lugar/grande.log"; exit 1; }
 echo "200 MB em $levou s, com $vezes conferências das páginas durante a leitura."

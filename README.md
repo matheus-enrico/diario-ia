@@ -37,7 +37,7 @@ A pasta `entrada/` traz registros inventados. Este comando mostra o programa com
 PASTA_ENTRADA=../entrada SQLITE_ARQUIVO="$HOME/diario-exemplo/diario.db" SERVER_PORT=8081 java -jar target/app-0.0.1-SNAPSHOT.jar
 ```
 
-Abra <http://localhost:8081/?dia=2026-12-23>. Os exemplos vão de 18 a 23 de dezembro de 2026: use "Dia anterior" para ver os outros dias, clique numa linha para ver os detalhes, e busque por `token`.
+Abra <http://localhost:8081/?dia=2026-12-23>. Os exemplos vão de 18 a 23 de dezembro de 2026: use "Dia anterior" para ver os outros dias, clique numa linha para ver os detalhes, e busque por `token`. O terminal avisa que pulou uma linha: ela está quebrada de propósito, para mostrar que uma linha ruim não esconde as outras.
 
 Pare com `Ctrl+C`. Para apagar o banco dos exemplos:
 
