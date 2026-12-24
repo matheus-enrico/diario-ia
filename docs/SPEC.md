@@ -127,6 +127,7 @@ Um exemplo de cada forma tem teste. Os segredos dos testes são inventados e mon
 - [ ] Arquivos contam por caminho diferente, e só os que deram certo: criar um arquivo e alterá-lo três vezes é "Criou 1 arquivo". Arquivo só lido não entra no resumo
 - [ ] Frases com singular e plural certos: "Criou 14 arquivos e alterou 3", "Rodou os testes 6 vezes: 4 falharam, 2 passaram", "Rodou os testes 1 vez: passou", "Acessou o site spring.io", "Acessou 4 sites: spring.io, ..." com até 3 nomes
 - [ ] Botões para o dia anterior e o seguinte, que pulam para o dia vizinho com ações; no último, o botão "seguinte" some. Também há um campo para escolher a data
+- [ ] Um calendário do mês, em todas as páginas menos nas de erro, marca os dias com ações e leva a eles; as setas levam ao dia com ações mais próximo antes e depois do mês. Em tela estreita, só aparece na página do dia
 - [ ] Dia sem ações: diz isso e oferece o último dia que tem
 - [ ] Data que não existe ou mal escrita: status 400 e uma página que diz como escrever a data
 - [ ] As ações que chegaram depois aparecem ao recarregar a página. A página não se recarrega sozinha
@@ -146,6 +147,7 @@ Mensagem da pessoa: linha `user` com texto, sem `isMeta`, `isSidechain` nem `isC
 Mensagem da IA: blocos `text` de linha `assistant`, sem `isSidechain` verdadeiro e com `model` diferente de `<synthetic>`. Blocos `thinking` não são guardados.
 
 - [ ] Ignora acentos e maiúsculas: "autenticacao" encontra "Autenticação"
+- [ ] O começo da palavra basta, a partir de 3 letras: "autentica" encontra "autenticação". Número vale inteiro: "401" não encontra "4012"
 - [ ] Várias palavras: acha mensagens que têm todas, em qualquer ordem
 - [ ] Os mais parecidos primeiro; no empate, os mais novos. Cada resultado traz um trecho com as palavras destacadas, projeto, autor, data e hora
 - [ ] 20 por página, com o total
@@ -238,6 +240,7 @@ Testes com cobertura mínima de 80% das linhas.
 | Memória na primeira leitura | funciona com `-Xmx512m` |
 | Rodada sem nada novo, com 500 arquivos | até 1 s |
 
+- Visual: tons escuros de cinza, uma cor de destaque (azul) e laranja só para falha e aviso, letra do próprio computador, blocos de cantos arredondados e números grandes. Sem animação
 - As páginas funcionam em tela de 390 pixels de largura, só com o teclado e com leitor de tela (título, rótulos, contraste), em português do Brasil
 - Duas cópias do programa com o mesmo banco: a segunda sai com uma mensagem clara, sem estragar o banco
 - Desligar à força no meio da leitura não corrompe o banco nem perde registro

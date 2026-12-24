@@ -1,0 +1,3 @@
+org.springframework.context.ApplicationListener=com.exemplo.app.config.ConferenciaDaConfiguracao
+org.springframework.boot.diagnostics.FailureAnalyzer=com.exemplo.app.config.AnaliseDeInicio
+org.springframework.boot.diagnostics.FailureAnalysisReporter=com.exemplo.app.config.AvisoDeInicio

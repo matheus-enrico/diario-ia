@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="'Conversa em ' + ${conversa.projeto()} + ' - Diário de IA'"></title>
+    <link rel="stylesheet" href="/estilo.css"/>
+</head>
+<body>
+<th:block th:replace="~{lateral :: lateral}"></th:block>
+<main id="conteudo" tabindex="-1">
+    <p><a th:href="${conversa.volta()}">Voltar para a busca</a></p>
+    <h1 th:text="'Conversa em ' + ${conversa.projeto()}"></h1>
+    <p class="caminho" th:if="${conversa.caminho() != null}" th:text="${conversa.caminho()}"></p>
+    <p th:if="${conversa.maisAntes() != null}"><a class="botao" th:href="${conversa.maisAntes()}">Ver mais antes</a></p>
+    <article th:each="mensagem : ${conversa.mensagens()}" th:id="${mensagem.ancora()}" th:class="${mensagem.escolhida() ? 'mensagem escolhida' : 'mensagem'}">
+        <h2><span class="autor" th:text="${mensagem.autor()}"></span>, <time class="quando" th:datetime="${mensagem.momento()}" th:text="${mensagem.quando()}"></time></h2>
+        <p class="marca" th:if="${mensagem.escolhida()}">Mensagem escolhida</p>
+        <p class="texto" th:text="${mensagem.texto()}"></p>
+    </article>
+    <p th:if="${conversa.maisDepois() != null}"><a class="botao" th:href="${conversa.maisDepois()}">Ver mais depois</a></p>
+</main>
+</body>
+</html>

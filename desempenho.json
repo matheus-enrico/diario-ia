@@ -1,0 +1,9 @@
+[
+  {"nome": "pagina_do_dia", "parte": "app", "caminho": "/?dia=2025-06-10", "antes": "roteiros/_volume.sh",
+   "contem": "Rodou 500 outros comandos", "simultaneos": 5, "pedidos": 300, "p95_ms": 300},
+  {"nome": "busca", "parte": "app", "caminho": "/busca?texto=volumoso", "antes": "roteiros/_volume.sh",
+   "contem": "50000 mensagens encontradas", "simultaneos": 5, "pedidos": 300, "p95_ms": 300},
+  {"nome": "mcp_buscar_conversas", "parte": "app", "metodo": "POST", "caminho": "/mcp", "antes": "roteiros/_volume.sh",
+   "corpo": {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "buscar_conversas", "arguments": {"palavras": "volumoso"}}},
+   "contem": "50000 mensagens encontradas", "simultaneos": 5, "pedidos": 300, "p95_ms": 400}
+]

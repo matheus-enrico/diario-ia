@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="'Detalhes de ' + ${detalhes.projeto().nome()} + ' - Diário de IA'"></title>
+    <link rel="stylesheet" href="/estilo.css"/>
+</head>
+<body>
+<th:block th:replace="~{lateral :: lateral}"></th:block>
+<main id="conteudo" tabindex="-1">
+    <p><a th:href="@{/(dia=${detalhes.data()})}">Voltar para o dia</a></p>
+    <h1 th:text="${detalhes.projeto().nome()}"></h1>
+    <p class="caminho" th:if="${detalhes.projeto().caminho() != null}" th:text="${detalhes.projeto().caminho()}"></p>
+    <p class="sob-titulo"><time th:datetime="${detalhes.data()}" th:text="${detalhes.dia()}"></time></p>
+    <h2 th:if="${detalhes.titulo() != null}" th:text="${detalhes.titulo()}"></h2>
+    <p class="quantidade" th:if="${detalhes.quantidade() != null}" th:text="${detalhes.quantidade()}"></p>
+    <h2 th:if="${detalhes.titulo() == null}">Nada nesta linha neste dia.</h2>
+    <p th:if="${detalhes.grupos().isEmpty() and detalhes.paginas().fora()}">Nada ficou fora da contagem neste dia.</p>
+    <th:block th:each="grupo : ${detalhes.grupos()}">
+        <h3 class="grupo" th:if="${grupo.titulo() != null}" th:text="${grupo.titulo()}"></h3>
+        <div class="lista">
+        <section th:class="${grupo.titulo() == null ? 'item' : 'avulso'}" th:each="item : ${grupo.itens()}">
+            <h3 class="alvo" th:if="${item.alvo() != null}" th:text="${item.alvo()}"></h3>
+            <ul>
+                <li class="acao" th:each="acao : ${item.acoes()}">
+                    <time th:text="${acao.hora()}"></time>
+                    <span class="tipo" th:text="${acao.tipo()}"></span>
+                    <code class="detalhe" th:if="${acao.detalhe() != null and acao.comeco() == null}" th:text="${acao.detalhe()}"></code>
+                    <details th:if="${acao.comeco() != null}">
+                        <summary><code class="comeco" th:text="${acao.comeco()}"></code> <span class="abrir">Ver inteiro</span></summary>
+                        <code class="detalhe" th:text="${acao.detalhe()}"></code>
+                    </details>
+                    <span class="resultado" th:classappend="${acao.resultado()}" th:text="${acao.resultado()}"></span>
+                </li>
+            </ul>
+        </section>
+        </div>
+    </th:block>
+    <nav class="paginas" aria-label="Páginas" th:if="${detalhes.paginas().total() > 1}">
+        <a class="botao" th:if="${detalhes.paginas().anterior() != null}" th:href="${detalhes.paginas().anterior()}">Página anterior</a>
+        <span class="pagina" th:text="'Página ' + ${detalhes.paginas().atual()} + ' de ' + ${detalhes.paginas().total()}"></span>
+        <a class="botao" th:if="${detalhes.paginas().seguinte() != null}" th:href="${detalhes.paginas().seguinte()}">Página seguinte</a>
+    </nav>
+</main>
+</body>
+</html>
