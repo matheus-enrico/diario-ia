@@ -37,6 +37,9 @@ final class Suspeitos {
         if (tipo.filter(Tipo.APAGOU::equals).isPresent()) {
             Apagados.caminhos(programa, argumentos, pastas).forEach(caminho -> guarda(Aviso.APAGOU_FORA, caminho));
         }
+        if (tipo.filter(Tipo.INSTALOU::equals).isPresent()) {
+            Pacotes.nomes(programa, argumentos, pastas).forEach(pacote -> guarda(Aviso.INSTALOU, pacote));
+        }
         Leituras.deSenhas(programa, argumentos, pastas).forEach(arquivo -> guarda(Aviso.SENHAS, arquivo));
         pastas.sai(comando, programa, argumentos);
     }

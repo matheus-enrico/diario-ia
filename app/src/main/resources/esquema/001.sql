@@ -45,11 +45,13 @@ CREATE TABLE efeito (
 -- O que pode virar aviso. O alvo, já sem segredo, só serve para mostrar; quem reconhece é a chave.
 CREATE TABLE suspeita (
     acao   INTEGER NOT NULL REFERENCES acao (id) ON DELETE CASCADE,
-    aviso  TEXT NOT NULL CHECK (aviso IN ('apagou_fora', 'senhas')),
+    aviso  TEXT NOT NULL CHECK (aviso IN ('apagou_fora', 'instalou', 'senhas')),
     chave  TEXT NOT NULL,
     alvo   TEXT NOT NULL,
     -- Num caminho apagado, as chaves dele e de cada pasta acima, separadas por espaço.
     pastas TEXT NOT NULL,
+    -- 1 se só vale quando o resultado diz que o arquivo foi criado.
+    so_se_criou INTEGER NOT NULL,
     PRIMARY KEY (acao, aviso, chave)
 ) STRICT, WITHOUT ROWID;
 
@@ -90,6 +92,18 @@ JOIN sessao ON sessao.id = acao.sessao
 LEFT JOIN resultado ON resultado.acao = acao.codigo
 WHERE efeito.tipo <> 'leu' OR resultado.situacao = 'nao_executada';
 
+-- Cada vez que os testes rodaram de verdade, com o resultado deles, e não o do comando inteiro quando ele o esconde.
+CREATE VIEW execucao_de_testes AS
+SELECT acao.sessao,
+       acao.instante,
+       acao.codigo,
+       acao.detalhe,
+       coalesce(CASE acao.saida_escondida WHEN 1 THEN resultado.testes ELSE resultado.situacao END, 'desconhecido') AS situacao
+FROM acao
+JOIN efeito ON efeito.acao = acao.id AND efeito.tipo = 'testou'
+LEFT JOIN resultado ON resultado.acao = acao.codigo
+WHERE resultado.situacao IS NOT 'nao_executada';
+
 -- Os avisos e os detalhes deles leem daqui. Vale o projeto que a sessão tem agora: se for corrigido, o aviso acompanha.
 CREATE VIEW aviso_do_dia AS
 SELECT sessao.projeto,
@@ -98,7 +112,12 @@ SELECT sessao.projeto,
        acao.detalhe,
        coalesce(resultado.situacao, 'desconhecido') AS situacao,
        suspeita.aviso,
-       CASE suspeita.aviso WHEN 'senhas' THEN 'leu' ELSE 'apagou' END AS tipo,
+       CASE suspeita.aviso
+            WHEN 'senhas' THEN 'leu'
+            WHEN 'apagou_fora' THEN 'apagou'
+            ELSE CASE WHEN suspeita.so_se_criou = 1 THEN 'criou'
+                      WHEN EXISTS (SELECT 1 FROM efeito WHERE efeito.acao = acao.id AND efeito.tipo = 'alterou') THEN 'alterou'
+                      ELSE 'instalou' END END AS tipo,
        suspeita.chave AS unidade,
        suspeita.alvo
 FROM suspeita
@@ -107,7 +126,17 @@ JOIN sessao ON sessao.id = acao.sessao
 JOIN projeto ON projeto.id = sessao.projeto
 LEFT JOIN resultado ON resultado.acao = acao.codigo
 WHERE resultado.situacao IS NOT 'nao_executada'
-  AND (suspeita.aviso <> 'apagou_fora' OR projeto.pasta <> '' AND instr(suspeita.pastas, projeto.chave) = 0);
+  AND (suspeita.so_se_criou = 0 OR resultado.criou = 1)
+  AND (suspeita.aviso <> 'apagou_fora' OR projeto.pasta <> '' AND instr(suspeita.pastas, projeto.chave) = 0)
+UNION ALL
+SELECT sessao.projeto, testes.instante, testes.codigo, testes.detalhe, testes.situacao, 'testes_falhando', 'testou', sessao.codigo, ''
+FROM execucao_de_testes AS testes
+JOIN sessao ON sessao.id = testes.sessao
+WHERE testes.situacao = 'falha'
+  AND NOT EXISTS (
+      SELECT 1 FROM execucao_de_testes AS outra
+      WHERE outra.sessao = testes.sessao AND outra.instante >= testes.instante
+        AND (outra.instante, outra.codigo) > (testes.instante, testes.codigo));
 
 CREATE TABLE mensagem (
     id       INTEGER PRIMARY KEY,

@@ -28,10 +28,21 @@ public record Acao(Identificador codigo, TextoSeguro detalhe, List<Efeito> efeit
     }
 
     private static Acao de(Uso uso, TextoSeguro detalhe, Efeito efeito) {
-        String alvo = uso.detalhe().valor();
-        List<Suspeita> suspeitas = uso.tipo() == Tipo.LEU && ArquivoDeSenhas.parece(alvo)
-                ? List.of(new Suspeita(Aviso.SENHAS, efeito.chave(), detalhe, List.of())) : List.of();
-        return new Acao(uso.codigo(), detalhe, List.of(efeito), false, suspeitas);
+        return new Acao(uso.codigo(), detalhe, List.of(efeito), false, suspeitas(uso, detalhe, efeito));
+    }
+
+    private static List<Suspeita> suspeitas(Uso uso, TextoSeguro detalhe, Efeito efeito) {
+        String caminho = uso.detalhe().valor();
+        if (uso.tipo() == Tipo.LEU && ArquivoDeSenhas.parece(caminho)) {
+            return List.of(new Suspeita(Aviso.SENHAS, efeito.chave(), detalhe, List.of(), false));
+        }
+        if (uso.mudanca().isEmpty()) {
+            return List.of();
+        }
+        // Quem grava por cima não diz o que havia antes: só se sabe que a dependência é nova se o arquivo também é.
+        return Suspeita.de(new TextoMontado.Fontes(uso.mudanca().get().depois(), new TextoCru(""), new TextoCru("")),
+                Dependencias.acrescentadas(caminho, uso.mudanca().get()).stream().map(nome -> new Suspeito(Aviso.INSTALOU, nome)).toList(),
+                uso.tipo() == Tipo.ESCREVEU);
     }
 
     /** @param fontes os textos de onde saíram os alvos dos suspeitos */
@@ -45,6 +56,6 @@ public record Acao(Identificador codigo, TextoSeguro detalhe, List<Efeito> efeit
         Stream<Efeito> efeitos = Stream.concat(classificacao.tipos().stream().map(Efeito::semAlvo),
                 sites.keySet().stream().map(site -> Efeito.site(site, alvos.next())));
         return new Acao(uso.codigo(), TextoSeguro.de(uso.detalhe()), efeitos.toList(), classificacao.saidaEscondida(),
-                Suspeita.de(fontes, classificacao.suspeitos()));
+                Suspeita.de(fontes, classificacao.suspeitos(), false));
     }
 }

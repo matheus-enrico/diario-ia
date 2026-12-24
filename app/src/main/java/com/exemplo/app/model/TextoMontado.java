@@ -8,6 +8,8 @@ import java.util.List;
  */
 public record TextoMontado(TextoCru texto, List<Recorte> recortes) {
 
+    static final Faixa DOIS_PONTOS = new Faixa(1, 2);
+
     public record Recorte(Fonte fonte, Faixa faixa) {
     }
 
@@ -19,20 +21,21 @@ public record TextoMontado(TextoCru texto, List<Recorte> recortes) {
         PASTA,
         /** A pasta do usuário do computador, para quando a da linha não diz qual é. */
         CASA,
-        BARRA
+        /** O que nós pomos entre dois pedaços. */
+        SINAL
     }
 
     /** O texto inteiro de cada fonte. A pasta é vazia quando a linha não diz qual é. */
     public record Fontes(TextoCru acao, TextoCru pasta, TextoCru casa) {
 
-        private static final TextoCru BARRA = new TextoCru("/");
+        private static final TextoCru SINAIS = new TextoCru("/:");
 
         TextoCru de(Fonte fonte) {
             return switch (fonte) {
                 case ACAO -> acao;
                 case PASTA -> pasta;
                 case CASA -> casa;
-                case BARRA -> BARRA;
+                case SINAL -> SINAIS;
             };
         }
     }

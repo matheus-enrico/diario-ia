@@ -3,5 +3,7 @@ package com.exemplo.app.model;
 /** O que aparece em "Merece atenção", na ordem da página. */
 public enum Aviso {
     APAGOU_FORA,
-    SENHAS
+    INSTALOU,
+    SENHAS,
+    TESTES_FALHANDO
 }

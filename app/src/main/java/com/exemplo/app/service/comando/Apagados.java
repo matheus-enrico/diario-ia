@@ -1,6 +1,5 @@
 package com.exemplo.app.service.comando;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -25,7 +24,7 @@ final class Apagados {
                 List<Expansao.Valor> achados = doFind(valores);
                 yield achados.isEmpty() ? daPasta(pastas.atual()) : completos(achados, pastas.atual());
             }
-            default -> completos(semOpcoes(valores, Set.of()), pastas.atual());
+            default -> completos(Expansao.semOpcoes(valores, Set.of()), pastas.atual());
         };
     }
 
@@ -36,22 +35,6 @@ final class Apagados {
 
     private static List<Letras> daPasta(Letras pasta) {
         return pasta == null ? List.of() : List.of(pasta);
-    }
-
-    /** Depois de "--", tudo é caminho. */
-    private static List<Expansao.Valor> semOpcoes(List<Expansao.Valor> valores, Set<String> comValor) {
-        List<Expansao.Valor> caminhos = new ArrayList<>();
-        boolean soCaminhos = false;
-        for (int i = 0; i < valores.size(); i++) {
-            String texto = valores.get(i).texto();
-            if (soCaminhos || !texto.startsWith("-")) {
-                caminhos.add(valores.get(i));
-            } else {
-                soCaminhos = "--".equals(texto);
-                i += comValor.contains(texto) ? 1 : 0;
-            }
-        }
-        return caminhos;
     }
 
     /** Os caminhos vêm antes do primeiro filtro. Sem nenhum, é a pasta atual. */
@@ -82,7 +65,7 @@ final class Apagados {
         if (resto.stream().takeWhile(valor -> !"--".equals(valor.texto())).anyMatch(valor -> SO_MOSTRA.matcher(valor.texto()).matches())) {
             return List.of();
         }
-        List<Expansao.Valor> caminhos = semOpcoes(resto, limpa ? Set.of("-e", "--exclude") : Set.of()).stream()
+        List<Expansao.Valor> caminhos = Expansao.semOpcoes(resto, limpa ? Set.of("-e", "--exclude") : Set.of()).stream()
                 // ":/x" e ":(top)x" partem da raiz do repositório, que não dá para saber qual é.
                 .filter(valor -> !valor.texto().startsWith(":")).toList();
         return limpa && caminhos.isEmpty() ? daPasta(pasta) : completos(caminhos, pasta);

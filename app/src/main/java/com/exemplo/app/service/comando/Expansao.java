@@ -3,6 +3,7 @@ package com.exemplo.app.service.comando;
 import com.exemplo.app.model.TextoMontado.Fonte;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -58,6 +59,26 @@ final class Expansao {
             expansao.passo(palavra.texto().charAt(expansao.i));
         }
         return new Valor(Letras.junta(expansao.pedacos), expansao.incertoAte);
+    }
+
+    /**
+     * O que não é opção nem valor de uma. Depois de "--", nada mais é opção.
+     *
+     * @param comValor as opções que levam um valor na palavra seguinte
+     */
+    static List<Valor> semOpcoes(List<Valor> valores, Set<String> comValor) {
+        List<Valor> restantes = new ArrayList<>();
+        boolean acabaram = false;
+        for (int i = 0; i < valores.size(); i++) {
+            String texto = valores.get(i).texto();
+            if (acabaram || !texto.startsWith("-")) {
+                restantes.add(valores.get(i));
+            } else {
+                acabaram = "--".equals(texto);
+                i += comValor.contains(texto) ? 1 : 0;
+            }
+        }
+        return restantes;
     }
 
     /** Só no começo da palavra. {@code ~ana} é a pasta de outra pessoa, que não dá para saber. */

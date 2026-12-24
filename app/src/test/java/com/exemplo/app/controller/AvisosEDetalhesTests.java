@@ -1,6 +1,8 @@
 package com.exemplo.app.controller;
 
+import static com.exemplo.app.Linhas.comBlocos;
 import static com.exemplo.app.Linhas.deuCerto;
+import static com.exemplo.app.Linhas.edicao;
 import static com.exemplo.app.Linhas.falhou;
 import static com.exemplo.app.Linhas.recusada;
 import static com.exemplo.app.Linhas.uso;
@@ -24,12 +26,14 @@ class AvisosEDetalhesTests extends TesteDoDiario {
     private static final int SORTEIOS = 60;
     private static final String LOJA = "/home/ana/loja-api";
     private static final String DIA = "2026-12-23";
-    private static final Pattern NUMERO = Pattern.compile("(\\d+) (?:caminhos|arquivos)");
+    private static final Pattern NUMERO = Pattern.compile("(\\d+) (?:caminhos|arquivos|pacotes)");
 
     /** Em cada tipo de aviso, os alvos com a hora de cada ação. */
     private final Map<String, Map<String, TreeSet<String>>> esperados = new TreeMap<>();
     private final List<String> linhas = new ArrayList<>();
     private Random acaso;
+    /** A hora da última vez que os testes rodaram, e se falhou. */
+    private String ultimoTeste;
 
     @Test
     void avisoSempreAbreAsAcoesDele() throws Exception {
@@ -74,7 +78,7 @@ class AvisosEDetalhesTests extends TesteDoDiario {
             List<List<String>> nomes = pagina.textos("item", "alvo");
             List<List<String>> acoes = pagina.textos("item", "acao");
             for (int i = 0; i < acoes.size(); i++) {
-                TreeSet<String> horas = alvos.computeIfAbsent(nomes.get(i).getFirst(), novo -> new TreeSet<>());
+                TreeSet<String> horas = alvos.computeIfAbsent(String.join("", nomes.get(i)), novo -> new TreeSet<>());
                 acoes.get(i).forEach(acao -> assertThat(horas.add(acao.substring(0, 5))).as(qual).isTrue());
             }
             proxima = pagina.links().stream().filter(link -> link.texto().equals("Página seguinte")).map(PaginaLida.Link::endereco)
@@ -89,9 +93,13 @@ class AvisosEDetalhesTests extends TesteDoDiario {
         acaso = new Random(semente);
         esperados.clear();
         linhas.clear();
+        ultimoTeste = "";
         int quantas = 1 + acaso.nextInt(ate);
         for (int i = 0; i < quantas; i++) {
             sorteiaAcao(i);
+        }
+        if (ultimoTeste.endsWith("falhou")) {
+            marca("testes_falhando", "", ultimoTeste.substring(0, 5), 1);
         }
         Collections.shuffle(linhas, acaso);
         escreve("s1.jsonl", linhas.toArray(String[]::new));
@@ -105,7 +113,13 @@ class AvisosEDetalhesTests extends TesteDoDiario {
         String codigo = "toolu_" + numero;
         int resultado = acaso.nextInt(4);
         String nome = LOJA + "/n" + acaso.nextInt(4) + "/.env";
-        if (acaso.nextInt(3) == 0) {
+        int qual = acaso.nextInt(4);
+        if (qual == 0) {
+            String pacote = "g" + acaso.nextInt(3) + ":a";
+            linhas.add(comBlocos("s1", LOJA, quando, false, List.of(edicao(codigo, "pom.xml", "</dependencies>",
+                    "<dependency><groupId>" + pacote.replace(":a", "") + "</groupId><artifactId>a</artifactId></dependency></dependencies>"))));
+            marca("instalou", pacote, hora, resultado);
+        } else if (qual == 1) {
             linhas.add(uso("s1", LOJA, quando, codigo, "Read", "file_path", nome));
             marca("senhas", nome, hora, resultado);
         } else {
@@ -129,6 +143,15 @@ class AvisosEDetalhesTests extends TesteDoDiario {
         if (acaso.nextBoolean()) {
             partes.add("cat " + arquivo.replace(LOJA + "/", ""));
             marca("senhas", arquivo, hora, resultado);
+        }
+        if (acaso.nextInt(4) == 0) {
+            String pacote = "p" + acaso.nextInt(3);
+            partes.add("npm i -D " + pacote + "@1 " + pacote);
+            marca("instalou", pacote, hora, resultado);
+        }
+        if (acaso.nextInt(4) == 0) {
+            partes.add("mvn test");
+            ultimoTeste = resultado == 2 ? ultimoTeste : hora + (resultado == 1 ? "falhou" : "passou");
         }
         Collections.shuffle(partes, acaso);
         return String.join(" && ", partes);

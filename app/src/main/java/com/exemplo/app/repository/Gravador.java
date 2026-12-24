@@ -152,14 +152,15 @@ public class Gravador {
 
     private void gravaSuspeita(Identificador acao, Suspeita suspeita) {
         banco.sql("""
-                INSERT INTO suspeita (acao, aviso, chave, alvo, pastas)
-                VALUES ((SELECT id FROM acao WHERE codigo = :codigo), :aviso, :chave, :alvo, :pastas)
+                INSERT INTO suspeita (acao, aviso, chave, alvo, pastas, so_se_criou)
+                VALUES ((SELECT id FROM acao WHERE codigo = :codigo), :aviso, :chave, :alvo, :pastas, :soSeCriou)
                 """)
                 .param("codigo", acao.valor())
                 .param("aviso", nome(suspeita.aviso()))
                 .param("chave", suspeita.chave().valor())
                 .param("alvo", suspeita.alvo().valor())
                 .param("pastas", suspeita.pastas().stream().map(Chave::valor).collect(Collectors.joining(" ")))
+                .param("soSeCriou", suspeita.soSeCriou() ? 1 : 0)
                 .update();
     }
 

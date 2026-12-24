@@ -17,7 +17,7 @@ final class Letras {
     /** O maior caminho que o Mac aceita. Maior do que isso não é caminho de verdade. */
     static final int MAIOR = 1024;
     private static final Letras VAZIAS = new Letras("", new int[0]);
-    private static final Letras BARRA = de(Fonte.BARRA, "/", 0);
+    private static final Letras BARRA = de(Fonte.SINAL, "/", 0);
     private static final int FONTES = Fonte.values().length;
 
     private final String texto;

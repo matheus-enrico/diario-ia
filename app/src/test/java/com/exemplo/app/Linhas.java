@@ -31,6 +31,20 @@ public final class Linhas {
                 .formatted(codigo, json(ferramenta), campo, json(valor));
     }
 
+    /** O bloco de um Edit, com o texto que sai e o que entra. */
+    public static String edicao(String codigo, String arquivo, String antes, String depois) {
+        return """
+                {"type":"tool_use","id":"%s","name":"Edit","input":{"file_path":"%s","old_string":"%s","new_string":"%s"}}"""
+                .formatted(codigo, json(arquivo), json(antes), json(depois));
+    }
+
+    /** O bloco de um Write, com o conteúdo do arquivo. */
+    public static String gravacao(String codigo, String arquivo, String conteudo) {
+        return """
+                {"type":"tool_use","id":"%s","name":"Write","input":{"file_path":"%s","content":"%s"}}"""
+                .formatted(codigo, json(arquivo), json(conteudo));
+    }
+
     /** Uma linha da IA com uma ação só, da ferramenta dada e com um campo de entrada. */
     public static String uso(String sessao, String pasta, String hora, String codigo, String ferramenta, String campo,
             String valor) {

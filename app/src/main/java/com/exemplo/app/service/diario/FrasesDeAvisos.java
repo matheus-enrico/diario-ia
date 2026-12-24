@@ -17,18 +17,24 @@ final class FrasesDeAvisos {
         return switch (aviso.aviso()) {
             case APAGOU_FORA -> quantos == 1 ? "apagou " + aviso.alvo() + ", fora do projeto, " + quando
                     : "apagou " + quantos + " caminhos fora do projeto" + oUltimo;
+            case INSTALOU -> quantos == 1 ? "instalou " + aviso.alvo() + " " + quando : "instalou " + quantos + " pacotes" + oUltimo;
             // O alvo é o caminho inteiro, já sem segredo.
             case SENHAS -> quantos == 1 ? "leu o arquivo " + aviso.alvo().substring(aviso.alvo().lastIndexOf('/') + 1) + " " + quando
                     : "leu " + quantos + " arquivos que podem ter senhas" + oUltimo;
+            // Aqui, falhar é o próprio aviso.
+            case TESTES_FALHANDO -> quantos == 1 ? "terminou com testes falhando " + hora(ultimo)
+                    : "terminou " + quantos + " sessões com testes falhando, a última " + hora(ultimo);
         };
     }
 
     static String quantidade(AvisoContado aviso) {
-        String unidade = switch (aviso.aviso()) {
-            case APAGOU_FORA -> "caminho";
-            case SENHAS -> "arquivo";
+        boolean um = aviso.unidades() == 1;
+        return aviso.unidades() + " " + switch (aviso.aviso()) {
+            case APAGOU_FORA -> um ? "caminho" : "caminhos";
+            case INSTALOU -> um ? "pacote" : "pacotes";
+            case SENHAS -> um ? "arquivo" : "arquivos";
+            case TESTES_FALHANDO -> um ? "sessão" : "sessões";
         };
-        return aviso.unidades() + " " + unidade + (aviso.unidades() == 1 ? "" : "s");
     }
 
     /** "às 14h32", mas "à 1h05". */
