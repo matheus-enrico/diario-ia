@@ -99,7 +99,7 @@ class PaginasTests extends TesteDoDiario {
     void paginaInicialTemONomeDoDiarioEmPortuguesDoBrasil() throws Exception {
         Resposta resposta = pede("GET", "/", DAQUI, "Accept-Language: en-US");
 
-        assertThat(resposta.corpo()).contains("<title>Diário de IA</title>", "<h1>Diário de IA</h1>");
+        assertThat(resposta.corpo()).contains("<title>Diário de IA</title>", ">Diário de IA</a>", ">Hoje, 23 de dezembro</time></h1>");
         assertThat(resposta.cabecalhos().get("Content-Language")).containsExactly("pt-BR");
     }
 
@@ -119,7 +119,7 @@ class PaginasTests extends TesteDoDiario {
                     .doesNotContainIgnoringCase("<style", "<script", "style=", "javascript:", "@import")
                     .doesNotContainPattern("(?i)\\son[a-z]+\\s*=");
             List<String> enderecos = ENDERECO.matcher(pagina.corpo()).results().map(achado -> achado.group(1)).toList();
-            assertThat(enderecos).isNotEmpty().allMatch(endereco -> endereco.matches("/(?!/).*"));
+            assertThat(enderecos).isNotEmpty().allMatch(endereco -> endereco.matches("#conteudo|/(?!/).*"));
         }
         Resposta estilo = pede("GET", "/estilo.css", DAQUI);
         assertThat(estilo.codigo()).isEqualTo(200);

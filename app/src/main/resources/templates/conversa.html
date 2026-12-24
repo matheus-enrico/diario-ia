@@ -7,7 +7,8 @@
     <link rel="stylesheet" href="/estilo.css"/>
 </head>
 <body>
-<main>
+<th:block th:replace="~{lateral :: lateral}"></th:block>
+<main id="conteudo" tabindex="-1">
     <p><a th:href="${conversa.volta()}">Voltar para a busca</a></p>
     <h1 th:text="'Conversa em ' + ${conversa.projeto()}"></h1>
     <p class="caminho" th:if="${conversa.caminho() != null}" th:text="${conversa.caminho()}"></p>

@@ -18,7 +18,7 @@ pede() { # pede <código esperado> <texto esperado na resposta, ou vazio> <camin
   ! grep -qi '^access-control-' "$lugar/topo" || { echo "$caminho $*: a resposta libera outro site"; exit 1; }
 }
 
-pede 200 '<h1>Diário de IA</h1>' /
+pede 200 '>Diário de IA</a>' /
 pede 200 'main' /estilo.css
 for endereco in "localhost:$porta" "127.0.0.1:$porta" "[::1]:$porta"; do
   pede 200 'Diário de IA' / -H "Host: $endereco" -H "Origin: http://$endereco"

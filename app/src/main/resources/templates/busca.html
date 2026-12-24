@@ -7,7 +7,8 @@
     <link rel="stylesheet" href="/estilo.css"/>
 </head>
 <body>
-<main th:with="erro=${busca.erro()}, campo=${busca.erro() == null ? '' : busca.erro().campo()}, tipo=${busca.erro() != null and busca.erro().dataTorta() ? 'text' : 'date'}">
+<th:block th:replace="~{lateral :: lateral}"></th:block>
+<main id="conteudo" tabindex="-1" th:with="erro=${busca.erro()}, campo=${busca.erro() == null ? '' : busca.erro().campo()}, tipo=${busca.erro() != null and busca.erro().dataTorta() ? 'text' : 'date'}">
     <p><a href="/">Voltar para o dia</a></p>
     <h1>Buscar nas conversas</h1>
     <p class="erro" role="alert" id="erro" th:if="${erro != null}" th:text="${erro.frase()}"></p>
@@ -39,6 +40,7 @@
     </form>
     <section aria-label="Resultados" th:if="${busca.resultados() != null}" th:with="resultados=${busca.resultados()}">
         <p class="quantidade" role="status" th:text="${resultados.quantidade()}"></p>
+        <div class="lista" th:unless="${resultados.itens().isEmpty()}">
         <article class="resultado-da-busca" th:each="item : ${resultados.itens()}">
             <h2>
                 <span class="projeto-do-resultado" th:text="${item.projeto()}"></span>
@@ -47,7 +49,8 @@
             <p class="cabecalho"><span class="autor" th:text="${item.autor()}"></span>, <time class="quando" th:datetime="${item.momento()}" th:text="${item.quando()}"></time></p>
             <p><a class="trecho" th:href="${item.conversa()}"><th:block th:each="pedaco : ${item.trecho()}"><mark class="destaque" th:if="${pedaco.destaque()}" th:text="${pedaco.texto()}"></mark><th:block th:unless="${pedaco.destaque()}" th:text="${pedaco.texto()}"></th:block></th:block></a></p>
         </article>
-        <nav aria-label="Páginas" th:if="${resultados.paginas() > 1}">
+        </div>
+        <nav class="paginas" aria-label="Páginas" th:if="${resultados.paginas() > 1}">
             <a class="botao" th:if="${resultados.anterior() != null}" th:href="${resultados.anterior()}">Página anterior</a>
             <span class="pagina" th:text="'Página ' + ${resultados.pagina()} + ' de ' + ${resultados.paginas()}"></span>
             <a class="botao" th:if="${resultados.seguinte() != null}" th:href="${resultados.seguinte()}">Página seguinte</a>

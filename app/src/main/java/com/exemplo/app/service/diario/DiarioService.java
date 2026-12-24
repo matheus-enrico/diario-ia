@@ -15,10 +15,14 @@ import com.exemplo.app.repository.AcaoRepository;
 import com.exemplo.app.repository.AvisoRepository;
 import com.exemplo.app.repository.ProjetoRepository;
 import com.exemplo.app.repository.ResumoRepository;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,11 +74,27 @@ public class DiarioService {
             List<String> nomes = sites.getOrDefault(projeto.id(), List.of());
             int inteiras = linhas.size() > MAIS_LINHAS ? MAIS_LINHAS - 1 : linhas.size();
             return new Dia.Bloco(projeto.id(), nomesDosProjetos.get(projeto.id()),
-                    linhas.stream().limit(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.resumo(linha, nomes))).toList(),
-                    linhas.stream().skip(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.pedaco(linha, nomes))).toList(),
+                    linhas.stream().limit(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.resumo(linha, nomes), linha)).toList(),
+                    linhas.stream().skip(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.pedaco(linha, nomes), linha)).toList(),
                     comFora.contains(projeto.id()));
         }).toList();
         return new Dia(data, atencao(contados, nomesDosProjetos), blocos, contagens.isEmpty() ? semResumo(periodo) : Dia.Conteudo.RESUMO, vizinhos(periodo));
+    }
+
+    /** Pula de um dia com ações para o próximo: no máximo uma consulta por dia do mês, tenha ele quantas ações tiver. */
+    @Transactional("transacaoDeLeitura")
+    public Mes mes(YearMonth mes) {
+        Instant inicio = calendario.periodo(mes.atDay(1)).inicio();
+        Instant fim = calendario.periodo(mes.atEndOfMonth()).fim();
+        Set<LocalDate> comAcoes = new HashSet<>();
+        Optional<Instant> proxima = acoes.primeiraDesde(inicio);
+        while (proxima.isPresent() && proxima.get().isBefore(fim)) {
+            LocalDate dia = calendario.dia(proxima.get());
+            comAcoes.add(dia);
+            proxima = acoes.primeiraDesde(calendario.periodo(dia).fim());
+        }
+        return new Mes(mes, comAcoes, acoes.ultimaAntesDe(inicio).map(calendario::dia).orElse(null),
+                proxima.map(calendario::dia).orElse(null));
     }
 
     private List<Dia.ItemDeAtencao> atencao(List<AvisoContado> contados, Map<Long, NomeDoProjeto> nomes) {

@@ -9,12 +9,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.exemplo.app.PaginaLida;
 import com.exemplo.app.Resposta;
 import com.exemplo.app.TesteDoDiario;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -30,6 +32,7 @@ class AcessibilidadeTests extends TesteDoDiario {
     private static final String DIA = "2026-12-23";
     private static final double CONTRASTE_MINIMO = 4.5;
     private static final Pattern COR = Pattern.compile("(?m)^\\s*(color|background):\\s*([^;]+);");
+    private static final Pattern REGRA = Pattern.compile("([^{}]+)\\{([^{}]*)}");
     private static final Pattern HEXADECIMAL = Pattern.compile("#(?:[0-9a-f]{3}|[0-9a-f]{6})");
 
     @Test
@@ -71,28 +74,37 @@ class AcessibilidadeTests extends TesteDoDiario {
         }
     }
 
-    /** Todo texto sobre todo fundo do estilo: mais do que as páginas usam, para uma combinação nova não escapar. */
+    /**
+     * Quem define texto e fundo juntos, como um botão, é conferido como par. Os outros textos são conferidos sobre todos os
+     * outros fundos: mais do que as páginas usam, para uma combinação nova não escapar.
+     */
     @Test
     void todoTextoTemContrasteSuficiente() throws Exception {
         String estilo = pede("GET", "/estilo.css", DAQUI).corpo();
         Set<String> textos = new TreeSet<>();
         Set<String> fundos = new TreeSet<>();
-        Matcher cor = COR.matcher(estilo);
-        while (cor.find()) {
-            if (!cor.group(2).equals("inherit")) {
-                assertThat(cor.group(2)).as("cor que o teste sabe ler").matches(HEXADECIMAL);
-                (cor.group(1).equals("color") ? textos : fundos).add(cor.group(2));
+        for (MatchResult regra : REGRA.matcher(estilo).results().toList()) {
+            Map<String, String> cores = new HashMap<>();
+            COR.matcher(regra.group(2)).results().forEach(cor -> cores.put(cor.group(1), cor.group(2)));
+            assertThat(cores.values()).as("cor que o teste sabe ler").allMatch(cor -> HEXADECIMAL.matcher(cor).matches());
+            if (cores.size() == 2) {
+                confereContraste(cores.get("color"), cores.get("background"));
+            }
+            // O fundo da página inteira vale para todos os textos.
+            if (cores.size() == 1 || regra.group(1).strip().equals("body")) {
+                Optional.ofNullable(cores.get("color")).ifPresent(textos::add);
+                Optional.ofNullable(cores.get("background")).ifPresent(fundos::add);
             }
         }
 
-        assertThat(textos).isNotEmpty();
-        assertThat(fundos).contains("#fff");
+        assertThat(textos).hasSizeGreaterThan(3);
+        assertThat(fundos).contains("#1c1c1e", "#232325", "#2c2c2e");
         assertThat(estilo).as("transparência muda o contraste").doesNotContain("opacity");
-        for (String texto : textos) {
-            for (String fundo : fundos) {
-                assertThat(contraste(texto, fundo)).as("%s sobre %s", texto, fundo).isGreaterThanOrEqualTo(CONTRASTE_MINIMO);
-            }
-        }
+        textos.forEach(texto -> fundos.forEach(fundo -> confereContraste(texto, fundo)));
+    }
+
+    private static void confereContraste(String texto, String fundo) {
+        assertThat(contraste(texto, fundo)).as("%s sobre %s", texto, fundo).isGreaterThanOrEqualTo(CONTRASTE_MINIMO);
     }
 
     /** Uma de cada rota, com e sem conteúdo, e uma de cada erro. */

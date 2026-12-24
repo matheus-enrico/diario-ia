@@ -132,7 +132,7 @@ Antes de guardar, o programa troca senhas, tokens e chaves por `[OCULTO]`. Ele r
 ## O que ele não faz
 
 - Só aparece o que o Claude Code registrou. O que você fez à mão, ou em outra ferramenta, não está no diário.
-- A busca é por palavras inteiras, e não por assunto: "autentica" não encontra "autenticação". Acentos e maiúsculas não importam.
+- A busca é por palavras, e não por assunto. O começo de uma palavra vale a partir de 3 letras, e número só inteiro: "autentica" encontra "autenticação", mas "bug de autenticação" não encontra "erro no login". Acentos e maiúsculas não importam.
 - Apagar por variável não gera aviso: em `rm -rf "$PASTA/x"`, não dá para saber que pasta era.
 - Outro programa do mesmo computador consegue abrir a página. Ela não pede senha.
 - Os avisos ajudam a olhar, mas não impedem nada: quando aparecem, a ação já aconteceu.

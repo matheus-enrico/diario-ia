@@ -28,10 +28,15 @@ public record PaginaLida(Document documento) {
     /** Os projetos do dia, na ordem da página. */
     public List<Bloco> blocos() {
         return comClasse(documento.getDocumentElement(), "projeto").stream()
-                .map(bloco -> new Bloco(texto(elementos(bloco, "h3", tudo -> true).getFirst()),
+                .map(bloco -> new Bloco(texto(elementos(bloco, "h2", tudo -> true).getFirst()),
                         elementos(bloco, "li", tudo -> true).stream().map(PaginaLida::texto).toList(),
                         elementos(bloco, "li", tudo -> true).stream().flatMap(linha -> links(linha).stream()).toList(),
                         comClasse(bloco, "fora").stream().flatMap(fora -> links(fora).stream()).toList())).toList();
+    }
+
+    /** Os dias do calendário com ações, como links, na ordem da página. */
+    public List<Link> calendario() {
+        return comClasse(documento.getDocumentElement(), "calendario").stream().flatMap(mes -> links(mes).stream()).toList();
     }
 
     /** As linhas de "Merece atenção". */

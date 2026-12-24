@@ -109,7 +109,8 @@ class ConversaTests extends TesteDoDiario {
                 "projeto", projeto, "de", "2026-12-23", "ate", "2026-12-24", "pagina", "2");
         PaginaLida resultados = PaginaLida.de(pagina(busca));
 
-        String conversa = pagina(resultados.links().get(1).endereco());
+        String conversa = pagina(resultados.links().stream().map(PaginaLida.Link::endereco).filter(endereco -> endereco.startsWith("/conversa"))
+                .findFirst().orElseThrow());
         String maisUma = pagina(link(conversa, "Ver mais depois").orElseThrow());
 
         for (String html : List.of(conversa, maisUma)) {

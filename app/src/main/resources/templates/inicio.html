@@ -6,53 +6,60 @@
     <title>Diário de IA</title>
     <link rel="stylesheet" href="/estilo.css"/>
 </head>
-<body>
-<main>
-    <h1>Diário de IA</h1>
-    <p><a href="/busca">Buscar nas conversas</a></p>
+<body class="do-dia">
+<th:block th:replace="~{lateral :: lateral}"></th:block>
+<main id="conteudo" tabindex="-1">
+    <header class="topo">
+        <div>
+            <h1><time th:datetime="${dia.data()}" th:text="${dia.titulo().nome()}"></time></h1>
+            <p class="sob-titulo" th:text="${dia.titulo().resumo()}"></p>
+        </div>
+        <nav class="botoes" aria-label="Dias">
+            <a class="botao" th:if="${dia.anterior() != null}" th:href="@{/(dia=${dia.anterior()})}">Dia anterior</a>
+            <a class="botao" th:if="${dia.seguinte() != null}" th:href="@{/(dia=${dia.seguinte()})}">Dia seguinte</a>
+        </nav>
+    </header>
     <p class="leitura" role="status" th:if="${leitura.frase() != null}" th:text="${leitura.frase()}"></p>
-    <h2><time th:datetime="${dia.data()}" th:text="${dia.titulo()}"></time></h2>
-    <nav aria-label="Dias">
-        <a class="botao" th:if="${dia.anterior() != null}" th:href="@{/(dia=${dia.anterior()})}">Dia anterior</a>
-        <a class="botao" th:if="${dia.seguinte() != null}" th:href="@{/(dia=${dia.seguinte()})}">Dia seguinte</a>
-        <form action="/" method="get">
-            <label for="dia">Ir para o dia</label>
-            <input type="date" id="dia" name="dia" required="required" th:value="${dia.data()}"/>
-            <button type="submit">Ir</button>
-        </form>
-    </nav>
     <p th:if="${dia.explicacao() != null}" th:text="${dia.explicacao()}"></p>
     <p th:if="${dia.ultimo() != null}">
-        <a th:href="@{/(dia=${dia.ultimo().data()})}"
-           th:text="'Ver o último dia com ações: ' + ${dia.ultimo().titulo()}"></a>
+        <a th:href="@{/(dia=${dia.ultimo().data()})}" th:text="'Ver o último dia com ações: ' + ${dia.ultimo().titulo()}"></a>
     </p>
     <section class="atencao" th:unless="${dia.avisos().isEmpty()}">
-        <h3>Merece atenção</h3>
+        <h2>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21 19.5H3ZM12 10v4M12 16.7v.1"/></svg>
+            <span>Merece atenção</span>
+        </h2>
         <ul>
             <li th:each="aviso : ${dia.avisos()}">
-                <a th:href="@{/detalhes(dia=${dia.data()},projeto=${aviso.projeto()},aviso=${aviso.codigo()})}"
-                   th:text="${aviso.frase()}"></a>
+                <a th:href="@{/detalhes(dia=${dia.data()},projeto=${aviso.projeto()},aviso=${aviso.codigo()})}" th:text="${aviso.frase()}"></a>
             </li>
         </ul>
     </section>
-    <section class="projeto" th:each="projeto : ${dia.projetos()}">
-        <h3>
-            <span class="nome" th:text="${projeto.nome()}"></span>
-            <span class="caminho" th:if="${projeto.caminho() != null}" th:text="${projeto.caminho()}"></span>
-        </h3>
-        <ul th:unless="${projeto.linhas().isEmpty()}">
-            <li th:each="linha : ${projeto.linhas()}">
-                <a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}"
-                   th:text="${linha.frase()}"></a>
-            </li>
-            <li th:unless="${projeto.mais().isEmpty()}">E mais:
-                <th:block th:each="linha, vez : ${projeto.mais()}"><a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}" th:text="${linha.frase()}"></a><th:block th:unless="${vez.last}">, </th:block></th:block>
-            </li>
-        </ul>
-        <p class="fora" th:if="${projeto.foraDaContagem()}">
-            <a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha='fora')}">Fora da contagem</a>
-        </p>
-    </section>
+    <div class="projetos" th:unless="${dia.projetos().isEmpty()}">
+        <section class="projeto" th:each="projeto : ${dia.projetos()}">
+            <h2>
+                <span class="nome" th:text="${projeto.nome()}"></span>
+                <span class="caminho" th:if="${projeto.caminho() != null}" th:text="${projeto.caminho()}"></span>
+            </h2>
+            <ul th:unless="${projeto.linhas().isEmpty()}">
+                <li th:each="linha : ${projeto.linhas()}" th:class="${linha.numero() == null ? null : 'grande'}">
+                    <a th:attr="data-numero=${linha.numero()}" th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}" th:text="${linha.frase()}"></a>
+                    <!--/* A frase ao lado já diz tudo o que a barra mostra. */-->
+                    <svg class="barra" preserveAspectRatio="none" aria-hidden="true" th:if="${linha.testes() != null}" th:with="testes=${linha.testes()}" th:attr="viewBox='0 0 ' + ${testes.total()} + ' 1'">
+                        <rect class="total" height="1" th:attr="width=${testes.total()}"/>
+                        <rect class="falhou" height="1" th:attr="width=${testes.falharam()}"/>
+                        <rect class="passou" height="1" th:attr="x=${testes.falharam()},width=${testes.passaram()}"/>
+                    </svg>
+                </li>
+                <li th:unless="${projeto.mais().isEmpty()}">E mais:
+                    <th:block th:each="linha, vez : ${projeto.mais()}"><a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha=${linha.codigo()})}" th:text="${linha.frase()}"></a><th:block th:unless="${vez.last}">, </th:block></th:block>
+                </li>
+            </ul>
+            <p class="fora" th:if="${projeto.foraDaContagem()}">
+                <a th:href="@{/detalhes(dia=${dia.data()},projeto=${projeto.projeto()},linha='fora')}">Fora da contagem</a>
+            </p>
+        </section>
+    </div>
 </main>
 </body>
 </html>

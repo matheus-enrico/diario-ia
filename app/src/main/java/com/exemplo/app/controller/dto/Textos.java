@@ -4,17 +4,22 @@ import com.exemplo.app.model.Autor;
 import com.exemplo.app.model.Resultado;
 import com.exemplo.app.model.Tipo;
 import java.text.BreakIterator;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.Locale;
 
 /** Como datas, tipos e resultados são escritos nas páginas e no MCP. */
 public final class Textos {
 
-    private static final Locale BRASIL = Locale.of("pt", "BR");
+    static final Locale BRASIL = Locale.of("pt", "BR");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' uuuu", BRASIL);
+    private static final DateTimeFormatter DIA_DO_ANO = DateTimeFormatter.ofPattern("d 'de' MMMM", BRASIL);
+    private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MMMM 'de' uuuu", BRASIL);
     private static final DateTimeFormatter QUANDO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' uuuu, HH:mm", BRASIL);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm", BRASIL);
 
@@ -25,6 +30,25 @@ public final class Textos {
 
     static String dia(LocalDate data) {
         return DIA.format(data);
+    }
+
+    /** Como um título: "Hoje, 23 de dezembro", "20 de dezembro" ou, em outro ano, "31 de dezembro de 2025". */
+    static String diaCurto(LocalDate data, LocalDate hoje) {
+        String curto = DIA_DO_ANO.format(data);
+        if (data.equals(hoje)) {
+            return "Hoje, " + curto;
+        }
+        return data.getYear() == hoje.getYear() ? curto : curto + " de " + data.getYear();
+    }
+
+    /** "Dezembro de 2026". */
+    static String mes(YearMonth mes) {
+        String nome = MES.format(mes);
+        return nome.substring(0, 1).toUpperCase(BRASIL) + nome.substring(1);
+    }
+
+    static String diaDaSemana(DayOfWeek dia) {
+        return dia.getDisplayName(TextStyle.FULL, BRASIL);
     }
 
     static String hora(LocalTime hora) {

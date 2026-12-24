@@ -45,7 +45,7 @@ class BuscarConversas implements Ferramenta {
 
     @Override
     public List<Parametro> parametros() {
-        return List.of(new Parametro("palavras", "Palavras inteiras, até 200 letras. Acento e maiúscula não importam.", true),
+        return List.of(new Parametro("palavras", "Palavras, ou o começo delas com pelo menos 3 letras; número, só inteiro. Até 200 letras no total. Acento e maiúscula não importam.", true),
                 new Parametro("projeto", "Só deste projeto: o nome dele, como aparece nos trechos, ou o caminho da pasta.", false),
                 new Parametro("inicio", "Só deste dia em diante, como 2026-12-23.", false),
                 new Parametro("fim", "Só até este dia, como 2026-12-23.", false));

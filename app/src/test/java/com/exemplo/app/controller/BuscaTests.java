@@ -37,6 +37,23 @@ class BuscaTests extends TesteDoDiario {
     }
 
     @Test
+    void oComecoDeUmaPalavraTambemAcha() throws Exception {
+        guarda("A autenticação quebrou", "autenticar de novo", "o token de acesso", "um tokenizador", "erro 401", "linha 4012 do v2", "v21");
+
+        assertThat(busca("texto", "autentica").textos(RESULTADO, "destaque")).containsExactlyInAnyOrder(List.of("autenticação"), List.of("autenticar"));
+        assertThat(busca("texto", "AUTÊNTICA queb").textos("trecho")).containsExactly("A autenticação quebrou");
+        assertThat(busca("texto", "token").textos("trecho")).containsExactlyInAnyOrder("o token de acesso", "um tokenizador");
+        assertThat(busca("texto", "tok").textos(RESULTADO)).hasSize(2);
+        // O meio não conta, e com uma ou duas letras só vale a palavra inteira.
+        assertThat(busca("texto", "enticar").textos(RESULTADO)).isEmpty();
+        assertThat(busca("texto", "to").textos(RESULTADO)).isEmpty();
+        assertThat(busca("texto", "de").textos(RESULTADO)).hasSize(2);
+        // Um número vale inteiro.
+        assertThat(busca("texto", "401").textos("trecho")).containsExactly("erro 401");
+        assertThat(busca("texto", "v2").textos("trecho")).containsExactly("linha 4012 do v2");
+    }
+
+    @Test
     void variasPalavrasAchamMensagensQueTemTodasEmQualquerOrdem() throws Exception {
         guarda("o token expirou no login", "login sem a outra", "token sem a outra", "login: renove o token");
 

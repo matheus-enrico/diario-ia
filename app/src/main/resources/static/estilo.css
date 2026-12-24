@@ -1,53 +1,457 @@
+:root {
+    color-scheme: dark;
+}
+
+*,
+::before,
+::after {
+    box-sizing: border-box;
+}
+
 body {
+    display: flex;
+    min-height: 100vh;
     margin: 0;
-    color: #1f2328;
-    background: #fff;
-    font: 1rem/1.5 system-ui, sans-serif;
+    color: #f5f5f7;
+    background: #1c1c1e;
+    font: 1.0625rem/1.45 system-ui, sans-serif;
 }
 
-main {
-    max-width: 45rem;
-    margin: 0 auto;
-    padding: 1rem;
-    overflow-wrap: anywhere;
-}
-
-a {
-    color: #0a58ca;
-}
-
-:focus-visible {
-    outline: 0.1875rem solid #0a58ca;
-    outline-offset: 0.125rem;
-}
-
-h2 {
-    font-size: 1.25rem;
-}
-
-h3 {
-    margin-bottom: 0.25rem;
-    font-size: 1rem;
+h1,
+h2,
+h3,
+p,
+ul {
+    margin: 0;
+    padding: 0;
 }
 
 ul {
-    margin: 0;
-    padding-left: 1.25rem;
-}
-
-.caminho {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.item ul,
-.avulso ul {
-    padding: 0;
     list-style: none;
 }
 
+h1 {
+    font-size: 2.5rem;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+}
+
+h2 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+h3 {
+    font-size: 1.0625rem;
+}
+
+a {
+    color: #62aeff;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+:focus-visible {
+    border-radius: 0.375rem;
+    outline: 0.1875rem solid #62aeff;
+    outline-offset: 0.125rem;
+}
+
+/* Fora da tela até receber o foco: poupa quem usa o teclado de passar pelo calendário. */
+.pular {
+    position: fixed;
+    top: -6rem;
+    left: 1rem;
+}
+
+.pular:focus {
+    top: 1rem;
+}
+
+.lateral {
+    display: flex;
+    flex: 0 0 20rem;
+    flex-direction: column;
+    gap: 2rem;
+    padding: 2rem 1.5rem;
+    border-right: 1px solid #3f3f42;
+    background: #232325;
+}
+
+.nome-do-diario {
+    align-self: flex-start;
+    color: #f5f5f7;
+    font-size: 1.3125rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.atalho {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border-radius: 0.75rem;
+    color: #aeaeb2;
+    background: #3a3a3c;
+    font-size: 0.9375rem;
+}
+
+.mes {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    font-weight: 600;
+}
+
+.mes span {
+    flex: 1;
+}
+
+.mes a {
+    padding: 0.25rem 0.625rem;
+    font-size: 1.375rem;
+    line-height: 1;
+}
+
+.calendario {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    text-align: center;
+    table-layout: fixed;
+}
+
+.calendario th {
+    padding-bottom: 0.5rem;
+    color: #aeaeb2;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.calendario td {
+    height: 2.875rem;
+    padding: 0;
+    color: #98989d;
+}
+
+.calendario a,
+.calendario .atual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.5rem;
+    margin: 0 auto;
+    border-radius: 0.75rem;
+    color: #f5f5f7;
+    font-weight: 500;
+}
+
+.calendario a::after {
+    width: 0.25rem;
+    height: 0.25rem;
+    margin-top: 0.1875rem;
+    border: 0.125rem solid #62aeff;
+    border-radius: 50%;
+    content: "";
+}
+
+.calendario .atual {
+    color: #fff;
+    background: #0071e3;
+    font-weight: 700;
+}
+
+.calendario .atual::after {
+    border-color: #fff;
+}
+
+.ir {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 1rem;
+}
+
+.ir label {
+    flex: 0 0 100%;
+    color: #aeaeb2;
+    font-size: 0.9375rem;
+}
+
+.ir input {
+    flex: 1;
+    min-width: 0;
+}
+
+main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+    max-width: 75rem;
+    padding: 3.5rem 3.5rem 4.5rem;
+    overflow-wrap: anywhere;
+}
+
+main:focus {
+    outline: none;
+}
+
+.topo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+
+.sob-titulo {
+    margin-top: 0.25rem;
+    color: #aeaeb2;
+    font-size: 1.3125rem;
+}
+
+.botoes,
+.paginas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.botao,
+button {
+    display: inline-flex;
+    align-items: center;
+    height: 2.5rem;
+    padding: 0 1.125rem;
+    border: 0;
+    border-radius: 1.25rem;
+    font: inherit;
+    font-weight: 600;
+}
+
+.botao {
+    color: #62aeff;
+    background: #2c2c2e;
+    font-size: 0.9375rem;
+}
+
+button {
+    color: #fff;
+    background: #0071e3;
+    cursor: pointer;
+}
+
+input,
+select {
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid #8e8e93;
+    border-radius: 0.75rem;
+    color: #f5f5f7;
+    background: #3a3a3c;
+    font: inherit;
+}
+
+.caminho,
+.pagina,
+.quantidade,
+.cabecalho,
+.fora,
+.leitura {
+    color: #aeaeb2;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+/* O que explica o título fica junto dele. */
+h1 + .caminho,
+.caminho + .sob-titulo {
+    margin-top: -1rem;
+}
+
+section > .lista,
+section > .paginas {
+    margin-top: 1rem;
+}
+
+.projeto,
+.atencao,
+.mensagem,
+.lista {
+    padding: 1.75rem;
+    border-radius: 1.5rem;
+    background: #2c2c2e;
+}
+
+.atencao {
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+}
+
+.atencao h2 {
+    display: flex;
+    flex: 0 0 9.5rem;
+    flex-direction: column;
+    gap: 0.5rem;
+    color: #ffa64d;
+    font-size: 1.0625rem;
+    letter-spacing: 0;
+}
+
+.atencao ul {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1.25rem 2rem;
+    min-width: 0;
+}
+
+.atencao li {
+    padding-left: 1.5rem;
+    border-left: 1px solid #55555a;
+}
+
+.atencao a {
+    color: #f5f5f7;
+    font-weight: 500;
+}
+
+.projetos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.projeto h2 span {
+    display: block;
+}
+
+.projeto ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    margin-top: 1.75rem;
+    font-size: 0.9375rem;
+}
+
+.projeto .grande {
+    flex: 1 1 calc(50% - 0.75rem);
+    min-width: 0;
+    margin-bottom: 1rem;
+}
+
+/* Sozinho, ocupa a linha toda: as frases menores ficam sempre embaixo. */
+.projeto .grande:first-child:not(:has(+ .grande)) {
+    flex-basis: 100%;
+}
+
+.grande a {
+    display: block;
+    color: #f5f5f7;
+}
+
+/* O número já está na frase: a barra e o vazio dizem ao leitor de tela para não o ler duas vezes. */
+.grande a::before {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 4rem;
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -0.045em;
+    content: attr(data-numero);
+    content: attr(data-numero) / "";
+}
+
+.barra {
+    display: block;
+    width: 100%;
+    height: 0.5rem;
+    margin-top: 1rem;
+    border-radius: 0.25rem;
+}
+
+.barra .total {
+    fill: #636366;
+}
+
+.barra .falhou {
+    fill: #ffa64d;
+}
+
+.barra .passou {
+    fill: #62aeff;
+}
+
+.fora {
+    margin-top: 0.75rem;
+}
+
+.lista {
+    padding: 0 1.75rem;
+}
+
+.lista section {
+    padding: 0.5rem 0;
+}
+
+.lista section + section {
+    border-top: 1px solid #55555a;
+}
+
+.alvo {
+    padding-top: 0.5rem;
+}
+
 .acao {
-    padding: 0.25rem 0;
+    display: grid;
+    grid-template-columns: 3.5rem 8.5rem minmax(0, 1fr) auto;
+    gap: 0.25rem 1rem;
+    align-items: baseline;
+    padding: 0.5rem 0;
+}
+
+.acao time,
+.tipo {
+    color: #aeaeb2;
+    font-size: 0.9375rem;
+}
+
+.acao code {
+    font: 0.9375rem/1.5 ui-monospace, monospace;
+}
+
+.acao .resultado {
+    grid-column: 4;
+}
+
+.resultado {
+    color: #aeaeb2;
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.resultado.falha {
+    color: #ffa64d;
+}
+
+.resultado.sucesso {
+    color: #62aeff;
 }
 
 .detalhe,
@@ -60,8 +464,7 @@ summary {
 }
 
 .abrir {
-    color: #0a58ca;
-    text-decoration: underline;
+    color: #62aeff;
 }
 
 /* Aberto, o comando inteiro já está embaixo. */
@@ -69,120 +472,176 @@ details[open] .comeco {
     display: none;
 }
 
-.grupo {
-    margin-top: 1.5rem;
-    font-size: 1.125rem;
+.busca {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    gap: 1rem;
+    align-items: end;
 }
 
-.atencao {
-    margin: 1rem 0;
-    padding: 0.5rem 0.75rem;
-    border-left: 0.25rem solid #b3261e;
-}
-
-.atencao h3 {
-    margin-top: 0;
-}
-
-.fora {
-    margin: 0.25rem 0 0;
-}
-
-.resultado {
-    color: #59636e;
-}
-
-nav,
-nav form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-}
-
-.botao,
-button,
-input,
-select {
-    padding: 0.25rem 0.75rem;
-    border: 1px solid #59636e;
-    border-radius: 0.375rem;
-    color: inherit;
-    background: #fff;
-    font: inherit;
-    text-decoration: none;
-}
-
-.busca p {
-    margin: 0.5rem 0;
+.busca p:first-child {
+    grid-column: 1 / -1;
 }
 
 .busca label {
     display: block;
+    margin-bottom: 0.375rem;
+    color: #aeaeb2;
+    font-size: 0.9375rem;
 }
 
 .busca input,
 .busca select {
-    box-sizing: border-box;
     width: 100%;
 }
 
+.busca #texto {
+    height: 3.25rem;
+    font-size: 1.3125rem;
+}
+
 .erro {
-    padding: 0.5rem 0.75rem;
-    border-left: 0.25rem solid #b3261e;
-    color: #8c1d18;
+    padding-left: 1rem;
+    border-left: 0.1875rem solid #ffa64d;
+    color: #ffa64d;
 }
 
 .resultado-da-busca {
-    margin: 1rem 0;
+    padding: 1.25rem 0;
+}
+
+.resultado-da-busca + .resultado-da-busca {
+    border-top: 1px solid #55555a;
 }
 
 .resultado-da-busca h2 {
-    margin: 0;
     font-size: 1rem;
-}
-
-.cabecalho {
-    margin: 0;
-    color: #59636e;
-}
-
-.resultado-da-busca p {
-    margin: 0.25rem 0;
+    letter-spacing: 0;
 }
 
 .trecho {
+    display: block;
+    margin-top: 0.25rem;
+    color: #f5f5f7;
     white-space: pre-line;
 }
 
 mark {
-    color: inherit;
-    background: #fff3a3;
-    font-weight: bold;
+    padding: 0 0.2em;
+    border-radius: 0.25rem;
+    color: #ffe0b0;
+    background: #5c4514;
 }
 
 .mensagem {
-    margin: 1rem 0;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #d1d9e0;
-    border-radius: 0.375rem;
+    padding: 1.25rem 1.75rem;
 }
 
-.mensagem h2,
-.mensagem p {
-    margin: 0;
-    font-size: 1rem;
+.mensagem h2 {
+    color: #aeaeb2;
+    font-size: 0.9375rem;
+    letter-spacing: 0;
 }
 
 .mensagem .texto {
-    margin-top: 0.25rem;
+    margin-top: 0.5rem;
     white-space: pre-wrap;
 }
 
 .escolhida {
-    border: 0.1875rem solid #0a58ca;
+    border: 0.125rem solid #62aeff;
 }
 
 .marca {
-    font-weight: bold;
+    margin-top: 0.25rem;
+    color: #62aeff;
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+@media (max-width: 60rem) {
+    body {
+        flex-direction: column;
+    }
+
+    .lateral {
+        flex: none;
+        gap: 1.25rem;
+        padding: 1.25rem;
+        border-right: 0;
+        border-bottom: 1px solid #3f3f42;
+    }
+
+    /* Fora da página do dia, o calendário só empurraria o conteúdo para baixo. */
+    body:not(.do-dia) .dias {
+        display: none;
+    }
+
+    main {
+        flex: none;
+        width: 100%;
+        padding: 2rem 1.25rem 3rem;
+    }
+
+    h1 {
+        font-size: 2rem;
+    }
+
+    .projeto,
+    .atencao,
+    .mensagem {
+        padding: 1.25rem;
+        border-radius: 1.25rem;
+    }
+
+    .lista {
+        padding: 0 1.25rem;
+        border-radius: 1.25rem;
+    }
+
+    .atencao {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+
+    .atencao h2 {
+        flex: none;
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .atencao li {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .grande a::before {
+        font-size: 3rem;
+    }
+
+    .busca {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .busca p:nth-child(2),
+    .busca button {
+        grid-column: 1 / -1;
+        justify-content: center;
+    }
+
+    .acao {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .acao .resultado {
+        grid-row: 1;
+        grid-column: 3;
+    }
+
+    .acao > code,
+    .acao details {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
 }

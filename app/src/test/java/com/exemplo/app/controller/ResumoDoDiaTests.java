@@ -200,7 +200,7 @@ class ResumoDoDiaTests extends TesteDoDiario {
         linhas.add(uso("s1", LOJA, "2026-12-22T14:00:00.000Z", "toolu_2", "Bash", "command", "ls"));
         resumo();
         assertThat(PaginaLida.de(pagina()).resumo()).containsExactly("loja-api: Rodou 1 outro comando");
-        assertThat(pagina()).contains("23 de dezembro de 2026").doesNotContainIgnoringCase("http-equiv", "refresh");
+        assertThat(pagina()).contains("Hoje, 23 de dezembro").doesNotContainIgnoringCase("http-equiv", "refresh");
 
         linhas.add(uso("s1", LOJA, HORA, "toolu_3", "Bash", "command", "ls"));
         resumo();

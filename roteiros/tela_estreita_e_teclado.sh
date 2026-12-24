@@ -53,7 +53,8 @@ resultado=$(navegador --raw run-code "async page => {
     // Do começo da página, e não da mensagem escolhida, para onde o endereço da conversa leva.
     await page.goto(endereco.split('#')[0]);
     const total = await page.evaluate(() => {
-      const todos = [...document.querySelectorAll('a, button, input, select, summary')];
+      // Fora da página do dia, o calendário não aparece em tela estreita.
+      const todos = [...document.querySelectorAll('a, button, input, select, summary')].filter(e => e.getClientRects().length > 0);
       todos.forEach((e, i) => { e.dataset.ordem = i; });
       return todos.length;
     });
@@ -74,10 +75,13 @@ resultado=$(navegador --raw run-code "async page => {
       problemas.push(pagina + ': o Tab passou por [' + vistos + '] de ' + total + ' itens');
   }
   // Uma tarefa inteira sem o mouse: do dia à busca, dela à conversa, e um comando comprido aberto.
+  // Na página do dia, a busca é o terceiro item. Nela, o primeiro pula o calendário e leva ao conteúdo.
   await page.goto(raiz + '/');
-  await page.keyboard.press('Tab');
+  for (let toque = 0; toque < 3; toque++) await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await page.waitForURL('**/busca');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.type('$marca');

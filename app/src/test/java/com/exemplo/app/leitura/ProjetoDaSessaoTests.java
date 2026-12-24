@@ -130,7 +130,8 @@ class ProjetoDaSessaoTests extends TesteDoDiario {
         assertThat(PaginaLida.de(html).textos("destaque")).containsExactly("login", "login");
         assertThat(html).contains("&lt;script&gt;", "&lt;mark&gt;").doesNotContain("<script", "<b ", "<mark>", "<i>");
 
-        String conversa = pagina(PaginaLida.de(html).links().get(1).endereco());
+        String conversa = pagina(PaginaLida.de(html).links().stream().map(PaginaLida.Link::endereco)
+                .filter(endereco -> endereco.startsWith("/conversa")).findFirst().orElseThrow());
 
         assertThat(conversa).contains("&lt;script&gt;alert(1)&lt;/script&gt;", "login\n\n  fim</p>")
                 .doesNotContain("<script", "<b ", "<mark", "<i>");

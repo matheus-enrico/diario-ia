@@ -127,7 +127,7 @@ Limites conhecidos:
 - Um `<system-reminder>` que não fecha fica na mensagem: pode ser a pessoa falando dele.
 
 Limites conhecidos:
-- A busca acha palavras inteiras: "autentica" não encontra "autenticação".
+- A busca acha o começo das palavras, a partir de 3 letras: "autentica" encontra "autenticação", mas "enticação" não. Com 1 ou 2 letras, ou com número no fim, só a palavra inteira: "401" não encontra "4012".
 - Mensagem com segredo num texto difícil some inteira, pela regra da #7, e só é achada por "oculto".
 - Se a mensagem tem o caractere nulo (`\u0000`), o trecho da busca pode perder um pedaço. A conversa mostra tudo.
 - A mesma mensagem copiada para outra sessão aparece só numa delas, a lida primeiro.
@@ -181,3 +181,10 @@ Limites conhecidos:
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).
+
+### Visual novo, pedido pelo dono no PR 34
+- O dono achou o visual antigo sem cuidado e escolheu o "Painel": calendário ao lado, um bloco por projeto, números grandes e tons escuros. É a estética da Apple, sem animação nem efeito.
+- Só há o modo escuro, com a letra do próprio computador. Alternativa: um claro e um escuro, seguindo o sistema. Fácil de desfazer: sim, é só o estilo.
+- O número grande sai da mesma contagem da frase, que continua inteira ao lado dele. O leitor de tela lê só a frase.
+- O calendário marca os dias com ações, os mesmos dos botões "Dia anterior" e "Dia seguinte". As setas dele levam ao dia com ações mais próximo fora do mês. As páginas de erro não o têm: o erro pode ser do próprio banco.
+- Em tela estreita, o calendário só aparece na página do dia.

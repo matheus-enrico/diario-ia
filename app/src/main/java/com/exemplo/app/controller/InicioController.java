@@ -27,7 +27,7 @@ class InicioController {
         LocalDate data = dia == null ? diario.hoje() : Endereco.data(dia);
         LeituraResposta leitura = LeituraResposta.de(rodada.situacao());
         pagina.addAttribute("leitura", leitura);
-        pagina.addAttribute("dia", DiaResposta.de(diario.dia(data), leitura.frase() != null));
+        pagina.addAttribute("dia", DiaResposta.de(diario.dia(data), diario.hoje(), leitura.frase() != null));
         return "inicio";
     }
 }

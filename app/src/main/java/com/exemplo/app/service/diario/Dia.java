@@ -1,6 +1,7 @@
 package com.exemplo.app.service.diario;
 
 import com.exemplo.app.model.Aviso;
+import com.exemplo.app.model.Contagem;
 import com.exemplo.app.model.Linha;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,7 +20,7 @@ public record Dia(LocalDate data, List<ItemDeAtencao> avisos, List<Bloco> projet
     public record Bloco(long projeto, NomeDoProjeto nome, List<Frase> linhas, List<Frase> mais, boolean foraDaContagem) {
     }
 
-    public record Frase(Linha linha, String texto) {
+    public record Frase(Linha linha, String texto, Contagem contagem) {
     }
 
     /** Os dias com ações mais próximos, e o último de todos. Nulo é não ter. */

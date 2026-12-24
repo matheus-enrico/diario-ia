@@ -54,6 +54,8 @@ pede 400 /busca "texto=$marca" de=2026-12-23 ate=2026-12-22
 tem 'vem antes da inicial'
 pede 200 /busca texto=autenticacao
 tem ' autenticação '
+pede 200 /busca texto=autentica
+tem ' autenticação '
 
 pede 200 /busca "texto=n25 migracao $marca"
 tem ' 1 mensagem encontrada '

@@ -61,7 +61,7 @@ class ResumoDoDia implements Ferramenta {
             throw new PedidoErrado(DATA_ERRADA);
         }
         LeituraResposta leitura = LeituraResposta.de(rodada.situacao());
-        DiaResposta dia = DiaResposta.de(diario.dia(data), leitura.frase() != null);
+        DiaResposta dia = DiaResposta.de(diario.dia(data), diario.hoje(), leitura.frase() != null);
         // A porta de verdade, que só existe depois de o servidor subir.
         return resposta.linhas(linhas(dia, leitura), "Veja o dia inteiro em http://localhost:"
                 + ambiente.getProperty("local.server.port") + "/?dia=" + data);
@@ -69,7 +69,7 @@ class ResumoDoDia implements Ferramenta {
 
     /** Na ordem da página: os avisos primeiro. */
     private List<String> linhas(DiaResposta dia, LeituraResposta leitura) {
-        List<String> linhas = new ArrayList<>(List.of("Resumo de " + dia.titulo()));
+        List<String> linhas = new ArrayList<>(List.of("Resumo de " + dia.titulo().porExtenso()));
         if (leitura.frase() != null) {
             linhas.add(leitura.frase());
         }

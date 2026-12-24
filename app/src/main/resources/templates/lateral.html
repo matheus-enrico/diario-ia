@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* O que fica ao lado em toda página. As de erro não têm calendário: o motivo do erro pode ser o banco. */-->
+<th:block th:fragment="lateral">
+    <a class="pular botao" href="#conteudo">Ir para o conteúdo</a>
+    <div class="lateral">
+        <a class="nome-do-diario" href="/">Diário de IA</a>
+        <a class="atalho" href="/busca">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.75"/><path d="M10.5 10.5 14 14"/></svg>
+            <span>Buscar nas conversas</span>
+        </a>
+        <nav class="dias" aria-label="Calendário" th:if="${mes != null}">
+            <div class="mes">
+                <span th:text="${mes.nome()}"></span>
+                <a th:if="${mes.anterior() != null}" aria-label="Meses anteriores" th:href="@{/(dia=${mes.anterior()})}">‹</a>
+                <a th:if="${mes.seguinte() != null}" aria-label="Meses seguintes" th:href="@{/(dia=${mes.seguinte()})}">›</a>
+            </div>
+            <table class="calendario" th:attr="aria-label=${mes.nome()}">
+                <thead>
+                    <tr><th scope="col" th:each="dia : ${mes.diasDaSemana()}" th:text="${dia.letra()}" th:attr="aria-label=${dia.nome()}"></th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="semana : ${mes.semanas()}">
+                        <td th:each="quadro : ${semana}">
+                            <a th:if="${quadro.comAcoes()}" th:class="${quadro.atual() ? 'atual' : null}" th:attr="aria-current=${quadro.atual() ? 'date' : null}" th:href="@{/(dia=${quadro.data()})}" th:text="${quadro.numero()}"></a>
+                            <span th:unless="${quadro.comAcoes()}" th:class="${quadro.atual() ? 'atual' : null}" th:text="${quadro.numero()}"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <form action="/" method="get" class="ir" th:if="${dia != null}">
+                <label for="dia">Ir para o dia</label>
+                <input type="date" id="dia" name="dia" required="required" th:value="${dia.data()}"/>
+                <button type="submit">Ir</button>
+            </form>
+        </nav>
+    </div>
+</th:block>
+</body>
+</html>
