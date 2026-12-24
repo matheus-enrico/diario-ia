@@ -78,7 +78,7 @@ class AvisosTests extends TesteDoDiario {
             "cd $DIR && rm -rf ../../x", "cd \"$(git rev-parse --show-toplevel)\" && rm -rf ../x", "rm -rf ~bruno/x", "popd; rm ../x",
             "for d in a b; do cd $d; rm -rf ../../x; done", "if [ -d a ]; then cd ..; fi; rm -rf x", "cd .. || rm -rf x",
             "test -d a || cd ..; rm -rf x", "export HOME=/tmp/casa; rm -rf ~/x", "rm -rf {src,../outro}/x", "git --work-tree=/tmp rm ../x",
-            "while read d; do cd ..; rm x; done", "ls | { cd ..; rm x; }"})
+            "while read d; do cd ..; rm x; done", "ls | { cd ..; rm x; }", "cd .. && git clean -fd ':(top)x'"})
     void naoAvisaSeOCaminhoDependeDoQueNaoDaParaSaber(String comando) throws Exception {
         bash(comando, "certo");
 
@@ -165,7 +165,7 @@ class AvisosTests extends TesteDoDiario {
             ".netrc", "id_rsa", "id_ed25519"})
     void avisaDeCadaNomeQuePodeTerSenhas(String nome) throws Exception {
         String esperado = "loja-api: leu o arquivo " + nome + " às 14h00";
-        for (String comando : List.of("cat " + nome, "less conf/" + nome, "head -n 5 " + nome, "tail -f ~/" + nome, "grep -i x " + nome,
+        for (String comando : List.of("cat " + nome, "less conf/" + nome, "head -n 5 " + nome, "tail -f ~/" + nome, "grep -i x " + nome, "grep -rnex " + nome, "grep -ie x -A2 " + nome, "grep --regexp=x " + nome,
                 "source ./" + nome, "ls && cat \"" + nome + "\" | wc -l", "cat \"$DIR/" + nome + "\"")) {
             comecaVazio();
             linhas.clear();
@@ -190,7 +190,7 @@ class AvisosTests extends TesteDoDiario {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"cat .gitignore | grep .env", "grep -rn .env src", "grep -r x --exclude .env src", "ls .env", "echo 'cat .env'",
+    @ValueSource(strings = {"cat .gitignore | grep .env", "grep -rn -A 2 .env src", "grep --regexp .env a.txt", "grep --files-with-matches .env -r src", "grep -rn .env src", "grep -r x --exclude .env src", "ls .env", "echo 'cat .env'",
             "cp .env /tmp", "cat .env$X", "grep -e .env -r src", "source x.sh .env", "git push", "git push --force origin main"})
     void citarOArquivoOuPublicarNaoELer(String comando) throws Exception {
         bash(comando, "certo");

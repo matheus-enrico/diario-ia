@@ -119,12 +119,10 @@ final class Separador {
         fechaComando();
         switch (letra) {
             case '\n' -> {
-                terminados = comandos.size();
                 separados(Comando.Separacao.LINHA);
                 i = heredocs.pula(i + 1);
             }
             case ';' -> {
-                terminados = comandos.size();
                 separados(Comando.Separacao.LINHA);
                 i++;
             }
@@ -133,13 +131,20 @@ final class Separador {
                 i++;
             }
             default -> {
-                boolean ambos = texto.startsWith("&&", i);
-                escondidos = ambos ? escondidos : comandos.size();
-                separados(ambos ? Comando.Separacao.E : texto.startsWith("||", i) ? Comando.Separacao.OU
-                        : letra == '|' ? Comando.Separacao.BARRA_VERTICAL : Comando.Separacao.SEGUNDO_PLANO);
-                i += ambos || texto.startsWith("||", i) || texto.startsWith("|&", i) ? 2 : 1;
+                separados(separacao(letra));
+                i += texto.startsWith("&&", i) || texto.startsWith("||", i) || texto.startsWith("|&", i) ? 2 : 1;
             }
         }
+    }
+
+    private Comando.Separacao separacao(char letra) {
+        if (texto.startsWith("&&", i)) {
+            return Comando.Separacao.E;
+        }
+        if (texto.startsWith("||", i)) {
+            return Comando.Separacao.OU;
+        }
+        return letra == '|' ? Comando.Separacao.BARRA_VERTICAL : Comando.Separacao.SEGUNDO_PLANO;
     }
 
     private void fechaComando() {
@@ -153,6 +158,11 @@ final class Separador {
 
     /** Só o primeiro separador depois de um comando conta: numa linha em branco, a quebra já não diz nada dele. */
     private void separados(Comando.Separacao separacao) {
+        if (separacao == Comando.Separacao.LINHA) {
+            terminados = comandos.size();
+        } else if (separacao != Comando.Separacao.E) {
+            escondidos = comandos.size();
+        }
         if (!comandos.isEmpty()) {
             comandos.add(comandos.removeLast().seguidoDe(separacao));
         }

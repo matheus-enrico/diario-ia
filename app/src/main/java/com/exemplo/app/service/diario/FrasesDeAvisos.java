@@ -1,5 +1,6 @@
 package com.exemplo.app.service.diario;
 
+import com.exemplo.app.model.Aviso;
 import com.exemplo.app.model.AvisoContado;
 import java.time.LocalTime;
 
@@ -11,19 +12,29 @@ final class FrasesDeAvisos {
 
     /** @param ultimo a hora da ação mais recente */
     static String frase(AvisoContado aviso, LocalTime ultimo) {
-        String quando = hora(ultimo) + (aviso.falhou() ? " (falhou)" : "");
-        String oUltimo = ", o último " + quando;
-        int quantos = aviso.unidades();
+        // Nos testes, falhar é o próprio aviso.
+        String quando = hora(ultimo) + (aviso.falhou() && aviso.aviso() != Aviso.TESTES_FALHANDO ? " (falhou)" : "");
+        return aviso.unidades() == 1 ? um(aviso) + " " + quando : varios(aviso) + " " + quando;
+    }
+
+    private static String um(AvisoContado aviso) {
+        String alvo = aviso.alvo();
         return switch (aviso.aviso()) {
-            case APAGOU_FORA -> quantos == 1 ? "apagou " + aviso.alvo() + ", fora do projeto, " + quando
-                    : "apagou " + quantos + " caminhos fora do projeto" + oUltimo;
-            case INSTALOU -> quantos == 1 ? "instalou " + aviso.alvo() + " " + quando : "instalou " + quantos + " pacotes" + oUltimo;
+            case APAGOU_FORA -> "apagou " + alvo + ", fora do projeto,";
+            case INSTALOU -> "instalou " + alvo;
             // O alvo é o caminho inteiro, já sem segredo.
-            case SENHAS -> quantos == 1 ? "leu o arquivo " + aviso.alvo().substring(aviso.alvo().lastIndexOf('/') + 1) + " " + quando
-                    : "leu " + quantos + " arquivos que podem ter senhas" + oUltimo;
-            // Aqui, falhar é o próprio aviso.
-            case TESTES_FALHANDO -> quantos == 1 ? "terminou com testes falhando " + hora(ultimo)
-                    : "terminou " + quantos + " sessões com testes falhando, a última " + hora(ultimo);
+            case SENHAS -> "leu o arquivo " + alvo.substring(alvo.lastIndexOf('/') + 1);
+            case TESTES_FALHANDO -> "terminou com testes falhando";
+        };
+    }
+
+    private static String varios(AvisoContado aviso) {
+        String quantos = quantidade(aviso);
+        return switch (aviso.aviso()) {
+            case APAGOU_FORA -> "apagou " + quantos + " fora do projeto, o último";
+            case INSTALOU -> "instalou " + quantos + ", o último";
+            case SENHAS -> "leu " + quantos + " que podem ter senhas, o último";
+            case TESTES_FALHANDO -> "terminou " + quantos + " com testes falhando, a última";
         };
     }
 

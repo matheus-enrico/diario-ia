@@ -68,22 +68,26 @@ final class Letras {
         if (texto.length() > MAIOR) {
             return Optional.empty();
         }
+        List<Letras> partes = new ArrayList<>();
+        nomes().forEach(nome -> partes.addAll(List.of(BARRA, nome)));
+        return Optional.of(partes.isEmpty() ? BARRA : junta(partes));
+    }
+
+    /** Os nomes entre as barras, com os "." e ".." já resolvidos. */
+    private Deque<Letras> nomes() {
         Deque<Letras> nomes = new ArrayDeque<>();
         int inicio = 0;
         while (inicio <= texto.length()) {
             int barra = texto.indexOf('/', inicio);
             int fim = barra < 0 ? texto.length() : barra;
-            String nome = texto.substring(inicio, fim);
-            if ("..".equals(nome)) {
-                nomes.pollLast();
-            } else if (!nome.isEmpty() && !".".equals(nome)) {
-                nomes.add(pedaco(inicio, fim));
+            switch (texto.substring(inicio, fim)) {
+                case "", "." -> { }
+                case ".." -> nomes.pollLast();
+                default -> nomes.add(pedaco(inicio, fim));
             }
             inicio = fim + 1;
         }
-        List<Letras> partes = new ArrayList<>();
-        nomes.forEach(nome -> partes.addAll(List.of(BARRA, nome)));
-        return Optional.of(partes.isEmpty() ? BARRA : junta(partes));
+        return nomes;
     }
 
     TextoMontado montado() {

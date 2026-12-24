@@ -20,8 +20,6 @@ public final class Dependencias {
     private static final int MAIS = 1_000;
     private static final int MAIOR_NOME = 300;
 
-    private static final Pattern MARCA_XML = Pattern.compile("<!--|-->|<(/?)(dependency|exclusions?+|groupId|artifactId)\\s*+>");
-
     /** Só no começo de uma linha ou de um bloco: o que vem depois de "//" não vale. */
     private static final Pattern CONFIGURACAO = Pattern.compile("(?:^|[{;])[ \\t]*+(?:\"?+[A-Za-z]{0,60}?"
             + "(?:[iI]mplementation|[aA]pi|[cC]ompileOnly|[cC]ompileOnlyApi|[rR]untimeOnly|[aA]nnotationProcessor|[dD]evelopmentOnly"
@@ -61,64 +59,11 @@ public final class Dependencias {
     private static Map<String, TextoMontado> de(TextoCru texto, boolean xml, boolean antigo) {
         Dependencias dependencias = new Dependencias(texto.valor());
         if (xml) {
-            dependencias.doMaven(antigo);
+            DependenciasDoPom.acha(texto.valor(), antigo, dependencias::guarda);
         } else {
             dependencias.doGradle();
         }
         return dependencias.achadas;
-    }
-
-    /** @param antigo se é o texto que saiu: nele, na dúvida, tudo já era dependência, e assim nenhuma parece nova à toa */
-    private void doMaven(boolean antigo) {
-        Matcher marca = MARCA_XML.matcher(texto);
-        boolean comentario = false;
-        // Uma edição pode começar no meio de uma dependência, e só se sabe disso quando ela fecha.
-        boolean dentro = true;
-        boolean abriu = false;
-        boolean exclusoes = false;
-        Faixa grupo = null;
-        Faixa artefato = null;
-        while (marca.find()) {
-            String nome = marca.group(2);
-            if (nome == null || comentario) {
-                comentario = nome == null ? marca.group().equals("<!--") : comentario;
-                continue;
-            }
-            boolean abre = marca.group(1).isEmpty();
-            switch (nome) {
-                case "dependency" -> {
-                    if (dentro && (!abre || antigo)) {
-                        guarda(grupo, artefato);
-                    }
-                    dentro = abre;
-                    abriu = true;
-                    exclusoes = false;
-                    grupo = null;
-                    artefato = null;
-                }
-                case "exclusion", "exclusions" -> exclusoes = abre;
-                case "groupId" -> grupo = abre && dentro && !exclusoes ? conteudo(marca.end()) : grupo;
-                default -> artefato = abre && dentro && !exclusoes ? conteudo(marca.end()) : artefato;
-            }
-        }
-        // Ou acabar no meio de outra: o resto dela já estava no arquivo.
-        if (dentro && (abriu || antigo)) {
-            guarda(grupo, artefato);
-        }
-    }
-
-    /** O texto até a próxima marca, sem os espaços das pontas. */
-    private Faixa conteudo(int inicio) {
-        int fim = texto.indexOf('<', inicio);
-        fim = fim < 0 ? inicio : fim;
-        int comeco = inicio;
-        while (comeco < fim && Character.isWhitespace(texto.charAt(comeco))) {
-            comeco++;
-        }
-        while (fim > comeco && Character.isWhitespace(texto.charAt(fim - 1))) {
-            fim--;
-        }
-        return new Faixa(comeco, fim);
     }
 
     private void doGradle() {

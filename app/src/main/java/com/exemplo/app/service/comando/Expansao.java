@@ -134,19 +134,25 @@ final class Expansao {
     private void cifrao() {
         Matcher variavel = VARIAVEL.matcher(escrito).region(i, escrito.length());
         if (variavel.lookingAt()) {
-            String nome = variavel.group(1) == null ? variavel.group(2) : variavel.group(1);
-            valor(variavel.end(), "HOME".equals(nome) ? pastas.casa()
-                    : nome == null || "PWD".equals(nome) ? pastas.atual() : null);
-        } else if (escrito.startsWith("$(", i)) {
-            valor(Grupo.fim(escrito, i + 1, new Heredocs(escrito)), null);
+            valor(variavel.end(), sabida(variavel));
         } else if (escrito.startsWith("${", i)) {
             int fecha = escrito.indexOf('}', i);
             valor(fecha < 0 ? escrito.length() : fecha + 1, null);
-        } else if (escrito.startsWith("$'", i) && !entreAspas) {
+        } else if (escrito.startsWith("$(", i) || escrito.startsWith("$'", i) && !entreAspas) {
             valor(Grupo.fim(escrito, i + 1, new Heredocs(escrito)), null);
         } else {
             copia(i + 1);
         }
+    }
+
+    /** Nula se não dá para saber. */
+    private Letras sabida(Matcher variavel) {
+        String nome = variavel.group(1) == null ? variavel.group(2) : variavel.group(1);
+        if ("HOME".equals(nome)) {
+            return pastas.casa();
+        }
+        // Sem nome, é o "$(pwd)".
+        return nome == null || "PWD".equals(nome) ? pastas.atual() : null;
     }
 
     /** Uma lista entre chaves vira várias palavras: se uma delas pode mudar de pasta, não dá para saber quais são. */

@@ -88,15 +88,22 @@ final class Pastas {
         if (Set.of("cd", "pushd", "popd").contains(programa)) {
             cd(comando, programa, argumentos);
         }
-        List<Palavra> definidas = programa.isEmpty() ? comando.palavras() : DEFINEM.contains(programa) ? argumentos : List.of();
-        if (definidas.stream().anyMatch(palavra -> "HOME".equals(palavra.texto()) || MUDA_A_CASA.matcher(palavra.texto()).matches())) {
+        if (mudaACasa(programa.isEmpty() ? comando.palavras() : DEFINEM.contains(programa) ? argumentos : List.of())) {
             estado = new Estado(estado.atual(), estado.anterior(), null, estado.daLista(), estado.mudou(), estado.depoisDeOu());
         }
         for (int i = 0; i < comando.fim().fecha() && !deFora.isEmpty(); i++) {
             estado = deFora.pop();
         }
-        depoisDeBarraVertical = comando.fim().separacao() == Separacao.BARRA_VERTICAL;
-        switch (comando.fim().separacao()) {
+        separa(comando.fim().separacao());
+    }
+
+    private static boolean mudaACasa(List<Palavra> definidas) {
+        return definidas.stream().map(Palavra::texto).anyMatch(texto -> "HOME".equals(texto) || MUDA_A_CASA.matcher(texto).matches());
+    }
+
+    private void separa(Separacao separacao) {
+        depoisDeBarraVertical = separacao == Separacao.BARRA_VERTICAL;
+        switch (separacao) {
             case LINHA -> estado = estado.novaLista();
             case OU -> estado = new Estado(estado.atual(), estado.anterior(), estado.casa(), estado.daLista(), estado.mudou(), true);
             // A lista inteira roda à parte: a pasta de quem vem depois é a de antes dela.

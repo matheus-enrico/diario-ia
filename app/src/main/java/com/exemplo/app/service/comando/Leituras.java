@@ -4,6 +4,7 @@ import com.exemplo.app.model.ArquivoDeSenhas;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Os arquivos que podem ter senhas e que um comando de ler mostrou. */
 final class Leituras {
@@ -11,6 +12,7 @@ final class Leituras {
     private static final Set<String> LEITORES = Set.of("cat", "less", "head", "tail", "grep", "source", ".");
     /** As opções curtas do grep que levam um valor, colado ou na palavra seguinte. */
     private static final String COM_VALOR = "efmABCdD";
+    private static final Pattern PADRAO = Pattern.compile("-[ef]|--(?:regexp|file)(?:=|\\z)");
     private static final Set<String> LONGAS_COM_VALOR = Set.of("--regexp", "--file", "--max-count", "--context", "--after-context",
             "--before-context", "--include", "--exclude", "--exclude-dir", "--exclude-from", "--label");
 
@@ -39,20 +41,25 @@ final class Leituras {
         boolean temPadrao = false;
         for (int i = 0; i < valores.size(); i++) {
             String texto = valores.get(i).texto();
-            if (texto.startsWith("--")) {
-                temPadrao |= texto.startsWith("--regexp") || texto.startsWith("--file");
-                i += LONGAS_COM_VALOR.contains(texto) ? 1 : 0;
-            } else if (texto.startsWith("-") && texto.length() > 1) {
-                int comValor = 1;
-                while (comValor < texto.length() && COM_VALOR.indexOf(texto.charAt(comValor)) < 0) {
-                    comValor++;
-                }
-                temPadrao |= comValor < texto.length() && "ef".indexOf(texto.charAt(comValor)) >= 0;
-                i += comValor == texto.length() - 1 ? 1 : 0;
+            if (texto.startsWith("-") && texto.length() > 1) {
+                String opcao = texto.startsWith("--") ? texto : curtaComValor(texto);
+                temPadrao |= PADRAO.matcher(opcao).lookingAt();
+                // O valor de uma curta pode vir colado nela.
+                i += LONGAS_COM_VALOR.contains(opcao) || opcao.length() == 2 && !"--".equals(opcao) ? 1 : 0;
             } else {
                 arquivos.add(valores.get(i));
             }
         }
         return temPadrao || arquivos.isEmpty() ? arquivos : arquivos.subList(1, arquivos.size());
+    }
+
+    /** Em "-rne", só o "-e" leva valor, e o que vier depois dele. Vazia se nenhuma leva. */
+    private static String curtaComValor(String juntas) {
+        for (int i = 1; i < juntas.length(); i++) {
+            if (COM_VALOR.indexOf(juntas.charAt(i)) >= 0) {
+                return "-" + juntas.substring(i);
+            }
+        }
+        return "";
     }
 }

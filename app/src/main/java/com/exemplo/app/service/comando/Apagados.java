@@ -44,30 +44,30 @@ final class Apagados {
     }
 
     private static List<Letras> doGit(List<Expansao.Valor> valores, Letras atual) {
-        Letras pasta = atual;
         int verbo = 0;
+        Letras pasta = atual;
         while (verbo < valores.size() && valores.get(verbo).texto().startsWith("-")) {
             String opcao = valores.get(verbo).texto();
-            boolean comValor = "-C".equals(opcao) || "-c".equals(opcao);
-            if ("-C".equals(opcao) && verbo + 1 < valores.size()) {
-                Expansao.Valor nova = valores.get(verbo + 1);
-                pasta = nova.certo() ? nova.letras().caminho(pasta).orElse(null) : null;
-            } else if (!comValor && (opcao.startsWith("--git-dir") || opcao.startsWith("--work-tree"))) {
+            if (opcao.startsWith("--git-dir") || opcao.startsWith("--work-tree")) {
                 return List.of();
             }
-            verbo += comValor ? 2 : 1;
+            if ("-C".equals(opcao) && verbo + 1 < valores.size()) {
+                pasta = completos(List.of(valores.get(verbo + 1)), pasta).stream().findFirst().orElse(null);
+            }
+            verbo += "-C".equals(opcao) || "-c".equals(opcao) ? 2 : 1;
         }
-        if (verbo >= valores.size()) {
-            return List.of();
-        }
-        boolean limpa = "clean".equals(valores.get(verbo).texto());
-        List<Expansao.Valor> resto = valores.subList(verbo + 1, valores.size());
+        return verbo >= valores.size() ? List.of()
+                : doVerbo("clean".equals(valores.get(verbo).texto()), valores.subList(verbo + 1, valores.size()), pasta);
+    }
+
+    /** O que vem depois de "git clean" ou de "git rm". Sem caminho, o "clean" limpa a pasta atual. */
+    private static List<Letras> doVerbo(boolean limpa, List<Expansao.Valor> resto, Letras pasta) {
         if (resto.stream().takeWhile(valor -> !"--".equals(valor.texto())).anyMatch(valor -> SO_MOSTRA.matcher(valor.texto()).matches())) {
             return List.of();
         }
-        List<Expansao.Valor> caminhos = Expansao.semOpcoes(resto, limpa ? Set.of("-e", "--exclude") : Set.of()).stream()
-                // ":/x" e ":(top)x" partem da raiz do repositório, que não dá para saber qual é.
-                .filter(valor -> !valor.texto().startsWith(":")).toList();
-        return limpa && caminhos.isEmpty() ? daPasta(pasta) : completos(caminhos, pasta);
+        List<Expansao.Valor> caminhos = Expansao.semOpcoes(resto, limpa ? Set.of("-e", "--exclude") : Set.of());
+        // ":/x" e ":(top)x" partem da raiz do repositório, que não dá para saber qual é.
+        return limpa && caminhos.isEmpty() ? daPasta(pasta)
+                : completos(caminhos.stream().filter(valor -> !valor.texto().startsWith(":")).toList(), pasta);
     }
 }
