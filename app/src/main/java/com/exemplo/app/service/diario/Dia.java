@@ -8,8 +8,8 @@ import java.util.List;
 /** O que a IA fez num dia, e para onde ir a partir dele. */
 public record Dia(LocalDate data, List<ItemDeAtencao> avisos, List<Bloco> projetos, Conteudo conteudo, Vizinhos vizinhos) {
 
-    /** Uma linha de "Merece atenção". O texto já diz o projeto. */
-    public record ItemDeAtencao(long projeto, Aviso aviso, String texto) {
+    /** Uma linha de "Merece atenção". */
+    public record ItemDeAtencao(long projeto, NomeDoProjeto nome, Aviso aviso, String oQueHouve) {
     }
 
     /**

@@ -53,8 +53,7 @@ class AbrirConversa implements Ferramenta {
                         + "de um mesmo trecho de buscar_conversas."));
         List<Conversa.Item> itens = conversa.mensagens();
         int escolhida = IntStream.range(0, itens.size()).filter(i -> itens.get(i).escolhida()).findFirst().orElse(-1);
-        String inicio = "Projeto: " + resposta.nome(conversa.projeto().nome())
-                + (conversa.projeto().caminho() == null ? "" : " (" + resposta.nome(conversa.projeto().caminho()) + ")")
+        String inicio = "Projeto: " + resposta.nome(conversa.projeto().porExtenso())
                 + "\nHá mensagens antes destas: " + simOuNao(conversa.maisAntes())
                 + "\nHá mensagens depois destas: " + simOuNao(conversa.maisDepois());
         return resposta.partes(inicio, itens.stream().map(AbrirConversa::parte).toList(), MAIS_LETRAS, escolhida);

@@ -151,6 +151,7 @@ class SegredosTests extends TesteDoDiario {
             assertThat(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1).contains(segredo)).isFalse();
         }
         assertThat(paginas()).noneMatch(pagina -> pagina.contains(segredo));
+        assertThat(saidasDoMcp()).isNotEmpty().noneMatch(saida -> saida.contains(segredo));
     }
 
     @Test

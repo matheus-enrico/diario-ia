@@ -36,7 +36,7 @@ class ClienteMcpTests {
             cliente.initialize();
 
             List<Tool> ferramentas = cliente.listTools().tools();
-            assertThat(ferramentas).extracting(Tool::name).containsExactly("buscar_conversas", "abrir_conversa");
+            assertThat(ferramentas).extracting(Tool::name).containsExactly("buscar_conversas", "abrir_conversa", "resumo_do_dia");
             assertThat(ferramentas).allSatisfy(ferramenta -> assertThat(ferramenta.annotations().readOnlyHint()).isTrue());
             chamaCadaUma(cliente);
 
@@ -53,6 +53,7 @@ class ClienteMcpTests {
         }
         assertThat(chama(cliente, "buscar_conversas", Map.of("palavras", "login"))).contains("Sessão: s1", "o login falha");
         assertThat(chama(cliente, "abrir_conversa", Map.of("sessao", "s1", "mensagem", "u1"))).contains("o login falha");
+        assertThat(chama(cliente, "resumo_do_dia", Map.of("data", "2026-12-23"))).contains("Nenhuma ação encontrada");
     }
 
     private static String chama(McpSyncClient cliente, String ferramenta, Map<String, Object> argumentos) {

@@ -27,6 +27,7 @@ class RespostaMcp {
     /** O que o protocolo põe em volta do texto. */
     private static final int ENVELOPE = 300;
     private static final int MAIOR_NOME = 200;
+    private static final int MAIOR_LINHA = 500;
     private static final String CORTE = "… [cortado]";
     private static final String ENTRE_PARTES = "\n\n";
 
@@ -72,6 +73,26 @@ class RespostaMcp {
                     .append(corta(partes.get(i).texto(), maisLetras, i == principal ? daPrincipal : teto));
         }
         return certa(texto.toString());
+    }
+
+    /**
+     * Linhas inteiras, nesta ordem, até onde couber. Se faltar alguma, a última diz quantas.
+     *
+     * @param ondeVerTudo a frase que diz onde ver o que faltou
+     */
+    CallToolResult linhas(List<String> linhas, String ondeVerTudo) {
+        List<String> prontas = linhas.stream().map(linha -> "\n" + corta(numaLinha(linha), MAIOR_LINHA, LIMITE)).toList();
+        int livre = LIMITE - ENVELOPE - tamanho(AVISO + "\n");
+        int todas = prontas.stream().mapToInt(this::tamanho).sum();
+        int cabem = prontas.size();
+        String fim = "";
+        while (todas + tamanho(fim) > livre) {
+            cabem--;
+            todas -= tamanho(prontas.get(cabem));
+            int faltam = prontas.size() - cabem;
+            fim = "\n" + (faltam == 1 ? "Não coube 1 linha. " : "Não couberam " + faltam + " linhas. ") + ondeVerTudo;
+        }
+        return certa(AVISO + "\n" + String.join("", prontas.subList(0, cabem)) + fim);
     }
 
     /** Um nome que veio de registro, como o de um projeto, numa linha só e sem tomar o espaço do resto. */

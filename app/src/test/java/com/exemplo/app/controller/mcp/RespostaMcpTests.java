@@ -1,5 +1,7 @@
 package com.exemplo.app.controller.mcp;
 
+import static com.exemplo.app.Linhas.bloco;
+import static com.exemplo.app.Linhas.comBlocos;
 import static com.exemplo.app.Linhas.mensagem;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,6 +53,24 @@ class RespostaMcpTests extends TesteDoDiario {
         RespostaDoMcp busca = mcp("buscar_conversas", "palavras", "alvo");
         confere(busca, maiores, semente);
         assertThat(busca.partes("Data: ")).hasSize(10);
+        for (int projeto = 0; projeto < 300; projeto++) {
+            String pasta = "/home/" + sorteia(acaso, projeto % 10 == 0 ? 4000 : 30) + "/" + sorteia(acaso, 20).replace("/", "") + projeto;
+            escreve("avisos" + projeto + ".jsonl", comBlocos("p" + projeto, pasta, "2026-12-22T14:30:00.000Z", false, List.of(
+                    bloco("toolu_a" + projeto, "Bash", "command", "rm -rf /tmp/x" + projeto),
+                    bloco("toolu_b" + projeto, "Read", "file_path", pasta + "/.env"))));
+        }
+        rodada.executa();
+        RespostaDoMcp dia = mcp("resumo_do_dia", "data", "2026-12-22");
+        confere(dia, maiores, semente);
+        assertThat(dia.corpo()).hasSizeGreaterThan(LIMITE - 1300);
+        List<String> linhas = dia.texto().lines().skip(2).toList();
+        assertThat(linhas).startsWith("Resumo de terça-feira, 22 de dezembro de 2026", "Merece atenção:")
+                .allSatisfy(linha -> assertThat(linha).hasSizeLessThanOrEqualTo(500));
+        assertThat(linhas.subList(2, linhas.size() - 1)).allSatisfy(linha -> assertThat(linha).startsWith("- ")
+                .contains(": apagou /tmp/x"));
+        // O título do dia, o dos avisos, 600 avisos e, por projeto, o nome e a linha do que apagou.
+        assertThat(linhas.getLast()).isEqualTo("Não couberam " + (1202 - (linhas.size() - 1)) + " linhas. Veja o dia inteiro em "
+                + "http://localhost:" + porta + "/?dia=2026-12-22");
         // Sem respostas perto do limite, a prova não provaria nada.
         assertThat(maiores).anySatisfy(corpo -> assertThat(corpo).hasSizeGreaterThan(LIMITE - 1000));
     }
@@ -62,7 +82,9 @@ class RespostaMcpTests extends TesteDoDiario {
     private static void confere(RespostaDoMcp resposta, List<String> maiores, long semente) {
         assertThat(resposta.erro()).as("semente %d", semente).isFalse();
         assertThat(resposta.corpo().length()).as("semente %d", semente).isLessThanOrEqualTo(LIMITE);
-        assertThat(resposta.texto()).as("semente %d", semente).startsWith(RespostaMcp.AVISO).doesNotContain("\uFFFD", "?");
+        // Meio emoji viraria uma interrogação.
+        assertThat(resposta.texto().replace("/?dia=", "")).as("semente %d", semente).startsWith(RespostaMcp.AVISO)
+                .doesNotContain("\uFFFD", "?");
         maiores.add(resposta.corpo());
     }
 
@@ -118,7 +140,8 @@ class RespostaMcpTests extends TesteDoDiario {
     }
 
     private List<RespostaDoMcp> respostasComTrechos() throws IOException {
-        return List.of(mcp("buscar_conversas", "palavras", "banco"), mcp("abrir_conversa", "sessao", "s1", "mensagem", "u1"));
+        return List.of(mcp("buscar_conversas", "palavras", "banco"), mcp("abrir_conversa", "sessao", "s1", "mensagem", "u1"),
+                mcp("resumo_do_dia", "data", "2026-12-23"), mcp("resumo_do_dia", "data", "2026-01-01"));
     }
 
     @ParameterizedTest

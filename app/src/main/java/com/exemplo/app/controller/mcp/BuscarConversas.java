@@ -6,7 +6,6 @@ import com.exemplo.app.controller.dto.BuscaResposta;
 import com.exemplo.app.controller.dto.Textos;
 import com.exemplo.app.service.conversa.Busca;
 import com.exemplo.app.service.conversa.BuscaService;
-import com.exemplo.app.service.diario.NomeDoProjeto;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.List;
 import org.springframework.core.annotation.Order;
@@ -86,9 +85,7 @@ class BuscarConversas implements Ferramenta {
     }
 
     private RespostaMcp.Parte parte(Busca.Item item) {
-        NomeDoProjeto projeto = item.projeto();
-        return new RespostaMcp.Parte("Data: " + Textos.quando(item.quando()) + "\nProjeto: " + resposta.nome(projeto.nome())
-                + (projeto.caminho() == null ? "" : " (" + resposta.nome(projeto.caminho()) + ")")
+        return new RespostaMcp.Parte("Data: " + Textos.quando(item.quando()) + "\nProjeto: " + resposta.nome(item.projeto().porExtenso())
                 + "\nAutor: " + Textos.autor(item.autor()) + "\nSessão: " + item.sessao() + "\nMensagem: " + item.mensagem()
                 + "\nTrecho:", item.trecho().stream().map(Busca.Pedaco::texto).collect(joining()));
     }

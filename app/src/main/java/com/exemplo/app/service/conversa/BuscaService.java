@@ -41,7 +41,7 @@ public class BuscaService {
     public List<Long> projetosChamados(String nome) {
         return projetos.todos().stream().filter(projeto -> {
             NomeDoProjeto dele = NomeDoProjeto.de(projeto);
-            return nome.equals(dele.nome()) || nome.equals(dele.caminho()) || nome.equals(dele.nome() + " (" + dele.caminho() + ")");
+            return nome.equals(dele.nome()) || nome.equals(dele.caminho()) || nome.equals(dele.porExtenso());
         }).map(Projeto::id).toList();
     }
 

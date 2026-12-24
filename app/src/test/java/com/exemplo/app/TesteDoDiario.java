@@ -158,9 +158,12 @@ public abstract class TesteDoDiario {
         return RespostaDoMcp.de(porta, ferramenta, argumentos);
     }
 
-    /** O que o servidor MCP mostra dos registros: todas as mensagens guardadas, abertas uma a uma. */
+    /** O que o servidor MCP mostra dos registros: cada dia e todas as mensagens guardadas, uma a uma. */
     protected List<String> saidasDoMcp() throws IOException {
         List<String> saidas = new ArrayList<>();
+        for (String data : diasComAcoes()) {
+            saidas.add(mcp("resumo_do_dia", "data", data).corpo());
+        }
         for (Map<String, Object> mensagem : banco.sql("""
                 SELECT sessao.codigo AS sessao, mensagem.codigo FROM mensagem JOIN sessao ON sessao.id = mensagem.sessao
                 """).query().listOfRows()) {

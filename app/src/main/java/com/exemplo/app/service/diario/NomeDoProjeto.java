@@ -22,6 +22,11 @@ public record NomeDoProjeto(String nome, String caminho) {
         return nomes;
     }
 
+    /** Como se escreve numa frase: "loja-api", ou "loja-api (/home/ana/loja-api)". */
+    public String porExtenso() {
+        return caminho == null ? nome : nome + " (" + caminho + ")";
+    }
+
     public static NomeDoProjeto de(Projeto projeto) {
         String pasta = projeto.pasta();
         if (pasta.isEmpty()) {

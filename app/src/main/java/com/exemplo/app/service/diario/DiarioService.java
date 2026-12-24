@@ -78,12 +78,8 @@ public class DiarioService {
     }
 
     private List<Dia.ItemDeAtencao> atencao(List<AvisoContado> contados, Map<Long, NomeDoProjeto> nomes) {
-        return contados.stream().sorted(Comparator.comparing(AvisoContado::aviso)).map(aviso -> {
-            NomeDoProjeto nome = nomes.get(aviso.projeto());
-            return new Dia.ItemDeAtencao(aviso.projeto(), aviso.aviso(), nome.nome()
-                    + (nome.caminho() == null ? "" : " (" + nome.caminho() + ")") + ": "
-                    + FrasesDeAvisos.frase(aviso, calendario.hora(aviso.ultimo())));
-        }).toList();
+        return contados.stream().sorted(Comparator.comparing(AvisoContado::aviso)).map(aviso -> new Dia.ItemDeAtencao(aviso.projeto(),
+                nomes.get(aviso.projeto()), aviso.aviso(), FrasesDeAvisos.frase(aviso, calendario.hora(aviso.ultimo())))).toList();
     }
 
     private Dia.Conteudo semResumo(Periodo periodo) {
