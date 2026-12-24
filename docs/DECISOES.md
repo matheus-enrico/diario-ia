@@ -116,6 +116,23 @@ Limites conhecidos:
 - `go test ./... | head` mostra só parte dos pacotes: se a falha ficou de fora, diz que passou.
 - Com `mvn test | tail -5`, o total costuma ficar de fora, e o resultado é "desconhecido".
 
+### Escolhas da busca e da conversa (#13)
+- "Ver mais antes" e "Ver mais depois" aumentam o pedaço à mostra de 10 em 10, e a página abre na mensagem que estava na ponta. Alternativa: trocar de página, perdendo a escolhida de vista. Fácil de desfazer: sim.
+- Mensagens da mesma hora ficam na ordem do código (`uuid`), e não na do arquivo: a ordem de leitura não pode mudar a conversa.
+- Data errada, datas trocadas e texto longo respondem 400, com o formulário preenchido. Texto sem palavra responde 200 e pede uma. Projeto que não existe é 404.
+- Com data mal escrita, os campos de data viram campos de texto: o navegador apagaria uma data que não existe.
+- As 200 letras contam cada emoji simples como uma, sem os espaços das pontas.
+- Linha com texto e sem `uuid` válido é pulada inteira, com aviso no log, como a que não tem `sessionId`.
+- `mascaraAguentaTextoHostil` foi dividido em dois testes. No GitHub, a soma dos casos passou uma vez do prazo de 5 minutos, sem nenhum caso lento. Os casos, o limite de 5 s de cada um e o prazo por teste são os mesmos.
+- Um `<system-reminder>` que não fecha fica na mensagem: pode ser a pessoa falando dele.
+
+Limites conhecidos:
+- A busca acha palavras inteiras: "autentica" não encontra "autenticação".
+- Mensagem com segredo num texto difícil some inteira, pela regra da #7, e só é achada por "oculto".
+- Se a mensagem tem o caractere nulo (`\u0000`), o trecho da busca pode perder um pedaço. A conversa mostra tudo.
+- A mesma mensagem copiada para outra sessão aparece só numa delas, a lida primeiro.
+- "Voltar para o dia", na busca, leva a hoje, e não ao dia de onde a pessoa veio.
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

@@ -79,6 +79,27 @@ JOIN sessao ON sessao.id = acao.sessao
 LEFT JOIN resultado ON resultado.acao = acao.codigo
 WHERE efeito.tipo <> 'leu' OR resultado.situacao = 'nao_executada';
 
+CREATE TABLE mensagem (
+    id       INTEGER PRIMARY KEY,
+    codigo   TEXT NOT NULL CONSTRAINT mensagem_codigo_unico UNIQUE,
+    sessao   INTEGER NOT NULL REFERENCES sessao (id),
+    instante INTEGER NOT NULL,
+    autor    TEXT NOT NULL CHECK (autor IN ('pessoa', 'ia')),
+    -- Já sem segredo.
+    texto    TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX mensagem_por_sessao ON mensagem (sessao, instante, codigo);
+
+-- Só o índice: o texto fica em mensagem, que nunca muda nem é apagada.
+CREATE VIRTUAL TABLE mensagem_busca USING fts5 (
+    texto, content = 'mensagem', content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER mensagem_entra_na_busca AFTER INSERT ON mensagem BEGIN
+    INSERT INTO mensagem_busca (rowid, texto) VALUES (new.id, new.texto);
+END;
+
 CREATE TABLE arquivo_lido (
     chave          TEXT PRIMARY KEY,
     posicao        INTEGER NOT NULL,

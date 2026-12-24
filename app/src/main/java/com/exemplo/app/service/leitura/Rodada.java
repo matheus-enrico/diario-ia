@@ -8,6 +8,7 @@ import com.exemplo.app.model.Erro;
 import com.exemplo.app.model.LinhaLida;
 import com.exemplo.app.model.LinhaRecusada;
 import com.exemplo.app.model.Lote;
+import com.exemplo.app.model.Mensagem;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
 import com.exemplo.app.model.ProblemaDaPasta;
@@ -100,7 +101,8 @@ public class Rodada {
 
     private static Lote.Linha linha(LinhaLida lida) {
         return new Lote.Linha(lida.numero(), lida.sessao(), lida.instante(), lida.deSubagente(),
-                lida.pasta().map(Pasta::de), lida.usos().stream().map(Rodada::acao).toList(), lida.retornos());
+                lida.pasta().map(Pasta::de), lida.usos().stream().map(Rodada::acao).toList(), lida.retornos(),
+                lida.fala().map(Mensagem::de));
     }
 
     private static Acao acao(Uso uso) {

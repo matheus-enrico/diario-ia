@@ -1,6 +1,7 @@
 package com.exemplo.app.leitura;
 
 import static com.exemplo.app.Linhas.acoes;
+import static com.exemplo.app.Linhas.mensagem;
 import static com.exemplo.app.Linhas.uso;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 @ExtendWith(OutputCaptureExtension.class)
 class SegredosTests extends TesteDoDiario {
 
-    private static final int SORTEIOS = 400;
+    private static final int SORTEIOS = 480;
     private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final String HORA = "2026-12-23T14:30:00.000Z";
     private static final String LOJA = "/home/ana/loja-api";
@@ -48,7 +50,9 @@ class SegredosTests extends TesteDoDiario {
             (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "NotebookEdit", "notebook_path", texto),
             (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "WebFetch", "url", "https://x.exemplo/?" + texto),
             (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, texto, "x", texto),
-            (sessao, codigo, texto) -> uso(sessao, "/home/ana/" + texto + "/loja", HORA, codigo, "Bash", "command", "ls"));
+            (sessao, codigo, texto) -> uso(sessao, "/home/ana/" + texto + "/loja", HORA, codigo, "Bash", "command", "ls"),
+            (sessao, codigo, texto) -> mensagem("user", sessao, LOJA, HORA, codigo, "ajude aqui: " + texto),
+            (sessao, codigo, texto) -> mensagem("assistant", sessao, LOJA, HORA, codigo, "Rode `" + texto + "` agora"));
 
     private interface Lugar {
         String linha(String sessao, String codigo, String texto);
@@ -72,16 +76,23 @@ class SegredosTests extends TesteDoDiario {
 
         rodada.executa();
 
-        assertThat(banco.sql("SELECT count(*) FROM acao").query(Integer.class).single()).isEqualTo(SORTEIOS);
+        assertThat(banco.sql("SELECT (SELECT count(*) FROM acao) + (SELECT count(*) FROM mensagem)").query(Integer.class).single())
+                .isEqualTo(SORTEIOS);
+        assertThat(banco.sql("SELECT count(*) FROM mensagem").query(Integer.class).single()).isGreaterThan(FORMAS.size());
         StringBuilder tudo = new StringBuilder(saida.getAll());
         for (Path arquivo : arquivosDoBanco()) {
             tudo.append(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1));
         }
         paginas().forEach(tudo::append);
+        for (String segredo : segredos) {
+            assertThat(busca("texto", segredo).textos("resultado-da-busca")).as("semente %d", semente).isEmpty();
+        }
+        // O índice da busca guarda as palavras em minúsculas.
+        String emMinusculas = tudo.toString().toLowerCase(Locale.ROOT);
         String saidas = tudo.toString();
         assertThat(saidas).contains("arquivo token_[OCULTO]", "[OCULTO]");
         for (int i = 0; i < SORTEIOS; i++) {
-            assertThat(saidas.contains(segredos.get(i)) || saidas.contains(segredos.get(i).toUpperCase()))
+            assertThat(emMinusculas.contains(segredos.get(i).toLowerCase(Locale.ROOT)))
                     .as("semente %d, linha %s", semente, linhas.get(i)).isFalse();
         }
     }

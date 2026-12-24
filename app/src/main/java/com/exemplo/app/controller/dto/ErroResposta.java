@@ -7,6 +7,8 @@ public record ErroResposta(String titulo, String explicacao) {
             "Escreva uma data que exista, com ano, mês e dia, assim: /?dia=2026-12-23.");
     public static final ErroResposta PROJETO_NAO_ENCONTRADO = new ErroResposta("Projeto não encontrado",
             "Este projeto não existe no diário.");
+    public static final ErroResposta CONVERSA_NAO_ENCONTRADA = new ErroResposta("Conversa não encontrada",
+            "Esta mensagem não existe no diário, ou é de outra conversa.");
 
     public static ErroResposta de(int codigo) {
         return switch (codigo) {

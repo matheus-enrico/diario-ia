@@ -5,6 +5,7 @@ import com.exemplo.app.model.Efeito;
 import com.exemplo.app.model.Identificador;
 import com.exemplo.app.model.LinhaRecusada;
 import com.exemplo.app.model.Lote;
+import com.exemplo.app.model.Mensagem;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
 import com.exemplo.app.model.Retorno;
@@ -68,6 +69,7 @@ public class Gravador {
             linha.pasta().ifPresentOrElse(pasta -> gravaSessao(linha, pasta), () -> gravaSessaoSemPasta(linha.sessao()));
             linha.acoes().forEach(acao -> gravaAcao(acao, linha));
             linha.retornos().forEach(this::gravaResultado);
+            linha.mensagem().ifPresent(mensagem -> gravaMensagem(mensagem, linha));
         } catch (DataAccessException e) {
             throw foiRestricao(e) ? new LinhaRecusada(e) : e;
         }
@@ -156,6 +158,21 @@ public class Gravador {
                 .param("situacao", nome(retorno.resultado()))
                 .param("criou", retorno.criou() ? 1 : 0)
                 .param("testes", retorno.testes() == null ? null : nome(retorno.testes()))
+                .update();
+    }
+
+    /** Vale a primeira cópia lida. O gatilho do banco põe a mensagem na busca. */
+    private void gravaMensagem(Mensagem mensagem, Lote.Linha linha) {
+        banco.sql("""
+                INSERT INTO mensagem (codigo, sessao, instante, autor, texto)
+                VALUES (:codigo, (SELECT id FROM sessao WHERE codigo = :sessao), :instante, :autor, :texto)
+                ON CONFLICT (codigo) DO NOTHING
+                """)
+                .param("codigo", mensagem.codigo().valor())
+                .param("sessao", linha.sessao().valor())
+                .param("instante", linha.instante().toEpochMilli())
+                .param("autor", nome(mensagem.autor()))
+                .param("texto", mensagem.texto().valor())
                 .update();
     }
 

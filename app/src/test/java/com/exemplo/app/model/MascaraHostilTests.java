@@ -78,6 +78,13 @@ class MascaraHostilTests {
         for (String pedaco : hostis.stream().distinct().toList()) {
             casos.add(new Caso(pedaco, () -> pedaco.repeat(QUATRO_MB / pedaco.length())));
         }
+        confere(casos);
+    }
+
+    /** Separado do de cima só para cada um caber no prazo da classe numa máquina lenta. */
+    @Test
+    void mascaraAguentaTextoHostilDepoisDeUmComeco() throws InterruptedException {
+        List<Caso> casos = new ArrayList<>();
         for (String pedaco : List.of("a", ";a", "\";", "\"a", "\\", "'\"", "[", "(", "{", "]", ",", "a\n", "&rm ", "{\"",
                 "pwd", "pwd=", "pwd ")) {
             for (String comeco : List.of("senha=", "pwd=", "senha=\"", "senha: [\"", "\"senha=")) {

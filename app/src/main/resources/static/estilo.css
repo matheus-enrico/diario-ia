@@ -87,7 +87,8 @@ nav form {
 
 .botao,
 button,
-input {
+input,
+select {
     padding: 0.25rem 0.75rem;
     border: 1px solid #59636e;
     border-radius: 0.375rem;
@@ -95,4 +96,76 @@ input {
     background: #fff;
     font: inherit;
     text-decoration: none;
+}
+
+.busca p {
+    margin: 0.5rem 0;
+}
+
+.busca label {
+    display: block;
+}
+
+.busca input,
+.busca select {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.erro {
+    padding: 0.5rem 0.75rem;
+    border-left: 0.25rem solid #b3261e;
+    color: #8c1d18;
+}
+
+.resultado-da-busca {
+    margin: 1rem 0;
+}
+
+.resultado-da-busca h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.cabecalho {
+    margin: 0;
+    color: #59636e;
+}
+
+.resultado-da-busca p {
+    margin: 0.25rem 0;
+}
+
+.trecho {
+    white-space: pre-line;
+}
+
+mark {
+    font-weight: bold;
+}
+
+.mensagem {
+    margin: 1rem 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d9e0;
+    border-radius: 0.375rem;
+}
+
+.mensagem h2,
+.mensagem p {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.mensagem .texto {
+    margin-top: 0.25rem;
+    white-space: pre-wrap;
+}
+
+.escolhida {
+    border: 0.1875rem solid #0a58ca;
+}
+
+.marca {
+    font-weight: bold;
 }

@@ -9,6 +9,7 @@
 <body>
 <main>
     <h1>Diário de IA</h1>
+    <p><a href="/busca">Buscar nas conversas</a></p>
     <p class="leitura" role="status" th:if="${leitura.frase() != null}" th:text="${leitura.frase()}"></p>
     <h2><time th:datetime="${dia.data()}" th:text="${dia.titulo()}"></time></h2>
     <nav aria-label="Dias">

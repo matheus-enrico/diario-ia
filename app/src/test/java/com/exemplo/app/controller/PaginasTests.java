@@ -111,7 +111,9 @@ class PaginasTests extends TesteDoDiario {
         String detalhes = dia("2026-12-23").links().getLast().endereco();
         assertThat(detalhes).startsWith("/detalhes");
         for (Resposta pagina : List.of(pede("GET", "/", DAQUI), pede("GET", detalhes, DAQUI),
-                pede("GET", "/?dia=ontem", DAQUI), pede("GET", "/nao-existe", DAQUI),
+                pede("GET", "/?dia=ontem", DAQUI),
+                pede("GET", "/busca?texto=fazer", DAQUI),
+                pede("GET", "/conversa?sessao=s1&mensagem=u", DAQUI), pede("GET", "/nao-existe", DAQUI),
                 pede("POST", "/", DAQUI), pede("GET", "/teste/quebrada", DAQUI), pede("GET", "/", "Host: mau.exemplo"))) {
             assertThat(pagina.corpo()).contains("href=\"/estilo.css\"")
                     .doesNotContainIgnoringCase("<style", "<script", "style=", "javascript:", "@import")

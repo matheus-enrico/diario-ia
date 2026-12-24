@@ -68,6 +68,18 @@ public final class Linhas {
         return linha("user", sessao, pasta, hora, false, "\"o login falha\"");
     }
 
+    /** Uma mensagem da pessoa ("user") ou da IA ("assistant"), com o código e o texto dela. */
+    public static String mensagem(String tipo, String sessao, String pasta, String hora, String codigo, String texto) {
+        return mensagem(tipo, sessao, pasta, hora, codigo, texto, "");
+    }
+
+    /** @param extra outros campos da linha, em JSON e com a vírgula no fim */
+    public static String mensagem(String tipo, String sessao, String pasta, String hora, String codigo, String texto,
+            String extra) {
+        return linha(tipo, sessao, pasta, hora, false, "\"" + json(texto) + "\"")
+                .replaceFirst("\"uuid\":\"u\",", Matcher.quoteReplacement("\"uuid\":\"" + codigo + "\"," + extra));
+    }
+
     private static String daIa(String sessao, String pasta, String hora, boolean subagente, String... codigos) {
         String blocos = Arrays.stream(codigos)
                 .map(codigo -> """
@@ -85,6 +97,6 @@ public final class Linhas {
     }
 
     private static String json(String texto) {
-        return texto.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+        return texto.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
     }
 }
