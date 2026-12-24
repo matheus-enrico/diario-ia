@@ -59,8 +59,11 @@ porta=$(porta_livre)
 for vez in primeira segunda; do
   liga "$vez" "$lugar/diario.db" "$porta"
   espera_no_ar "$vez" "$porta"
-  chama false buscar_conversas "{\"palavras\":\"migracao\"}" "http://localhost:$porta"
+  limite=$((SECONDS + 20))
+  until chama false buscar_conversas '{"palavras":"migracao"}' "http://localhost:$porta"; grep -qF "Sessão: $marca" "$lugar/texto"; do
+    [ $SECONDS -lt $limite ] || tem "Sessão: $marca"
+    sleep 0.2
+  done
   kill "$copia"
   timeout 20 tail --pid="$copia" -f /dev/null || falha "a cópia não desligou"
 done
-tem "Sessão: $marca"
