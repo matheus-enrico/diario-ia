@@ -4,6 +4,7 @@ import static com.exemplo.app.Linhas.acoes;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.exemplo.app.Resposta;
+import com.exemplo.app.RespostaDoMcp;
 import com.exemplo.app.TesteDoDiario;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -23,7 +24,8 @@ class ProtecaoTests extends TesteDoDiario {
 
     private static final String DAQUI = "Host: localhost";
     private static final String DETALHES = "/detalhes?dia=2026-12-23&projeto=1&linha=outros";
-    private static final List<String> ROTAS = List.of("/", "/?dia=2026-12-23", DETALHES, "/busca?texto=fazer", "/conversa?sessao=s1&mensagem=u", "/nao-existe", "/estilo.css", "/error", "/teste/quebrada");
+    private static final List<String> ROTAS = List.of("/", "/?dia=2026-12-23", DETALHES, "/busca?texto=fazer", "/conversa?sessao=s1&mensagem=u", "/nao-existe", "/estilo.css", "/error", "/teste/quebrada", "/mcp");
+    private static final String FERRAMENTAS = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
 
     @Test
     void enderecoDeOutroSiteSempreRecusado() throws Exception {
@@ -56,6 +58,12 @@ class ProtecaoTests extends TesteDoDiario {
         for (String metodo : List.of("POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD", "TRACE", "CONNECT")) {
             assertThat(pede(metodo, "/", "Host: mau.exemplo").codigo()).as(metodo).isEqualTo(403);
         }
+        for (String metodo : List.of("POST", "PUT", "OPTIONS")) {
+            recusa(pede(metodo, "/mcp", "Host: mau.exemplo"), metodo + " /mcp com Host de outro site");
+        }
+        recusa(RespostaDoMcp.crua(porta, FERRAMENTAS, "Host: mau.exemplo"), "ferramentas com Host de outro site");
+        recusa(RespostaDoMcp.crua(porta, FERRAMENTAS, DAQUI, "Origin: http://mau.exemplo"), "ferramentas com Origin de outro site");
+        recusa(RespostaDoMcp.crua(porta, FERRAMENTAS, DAQUI, "Origin: null"), "ferramentas com Origin null");
         assertThat(pede("OPTIONS", "*", "Host: mau.exemplo").codigo()).isEqualTo(403);
         assertThat(pede("OPTIONS", "*", DAQUI, "Origin: http://mau.exemplo").codigo()).isEqualTo(403);
     }
@@ -72,6 +80,15 @@ class ProtecaoTests extends TesteDoDiario {
     void enderecoDoProprioComputadorEAtendidoComOuSemOrigem(String host) throws Exception {
         assertThat(pede("GET", "/", "Host: " + host).codigo()).isEqualTo(200);
         assertThat(pede("GET", "/", "Host: " + host, "Origin: http://" + host).codigo()).isEqualTo(200);
+        assertThat(RespostaDoMcp.crua(porta, FERRAMENTAS, "Host: " + host, "Origin: http://" + host).corpo())
+                .contains("buscar_conversas");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS", "TRACE", "INVENTADO"})
+    void mcpSoAceitaPost(String metodo) throws Exception {
+        assertThat(pede(metodo, "/mcp", DAQUI).codigo()).isEqualTo(405);
+        assertThat(pede(metodo, "/%6dcp;x=1", DAQUI).codigo()).isEqualTo(405);
     }
 
     /** O contexto dos testes pede para escutar em todos os endereços: nem assim o programa obedece. */
@@ -142,6 +159,13 @@ class ProtecaoTests extends TesteDoDiario {
         respostas.put("403 TRACE", pede("TRACE", "/", "Host: mau.exemplo"));
         respostas.put("403 TRACE com Origin", pede("TRACE", "/", DAQUI, "Origin: http://mau.exemplo"));
         respostas.put("500", pede("GET", "/teste/quebrada", DAQUI));
+        respostas.put("200 MCP", RespostaDoMcp.crua(porta, FERRAMENTAS, DAQUI));
+        respostas.put("200 MCP com erro", RespostaDoMcp.crua(porta, FERRAMENTAS.replace("tools/list", "nada"), DAQUI));
+        respostas.put("202 MCP", RespostaDoMcp.crua(porta, FERRAMENTAS.replace("\"id\":1,", ""), DAQUI));
+        respostas.put("400 MCP", RespostaDoMcp.crua(porta, "{", DAQUI));
+        respostas.put("403 MCP", RespostaDoMcp.crua(porta, FERRAMENTAS, "Host: mau.exemplo"));
+        respostas.put("405 MCP", pede("GET", "/mcp", DAQUI));
+        respostas.put("405 MCP OPTIONS de navegador", pede("OPTIONS", "/mcp", DAQUI, "Origin: http://localhost", consulta));
         respostas.forEach((caso, resposta) ->
                 assertThat(resposta.codigo()).as(caso).isEqualTo(Integer.parseInt(caso.substring(0, 3))));
         return respostas;

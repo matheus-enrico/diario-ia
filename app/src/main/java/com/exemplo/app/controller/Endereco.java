@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 
 /** Lê o que vem no endereço das páginas. O que falta chega nulo, e é tratado como mal escrito. */
-final class Endereco {
+public final class Endereco {
 
     private static final Pattern DATA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final Pattern PROJETO = Pattern.compile("\\d{1,18}");
@@ -28,7 +28,7 @@ final class Endereco {
     }
 
     /** Vazia se a data não existe ou está mal escrita. */
-    static Optional<LocalDate> dataEscrita(String texto) {
+    public static Optional<LocalDate> dataEscrita(String texto) {
         // O Java também lê datas como +12026-01-01, que não é o que a página ensina a escrever.
         if (texto == null || !DATA.matcher(texto).matches()) {
             return Optional.empty();

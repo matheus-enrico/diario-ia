@@ -9,23 +9,32 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** A resposta de um pedido escrito à mão: os clientes prontos não deixam trocar o Host nem mandar um pedido torto. */
 public record Resposta(int codigo, Map<String, List<String>> cabecalhos, String corpo) {
 
     public static Resposta de(int porta, String metodo, String caminho, String... cabecalhos) throws IOException {
-        return envia(porta, "HTTP/1.0", metodo, caminho, cabecalhos);
+        return envia(porta, "HTTP/1.0", metodo, caminho, "", cabecalhos);
     }
 
     public static Resposta deHttp11(int porta, String metodo, String caminho, String... cabecalhos) throws IOException {
-        return envia(porta, "HTTP/1.1", metodo, caminho, cabecalhos);
+        return envia(porta, "HTTP/1.1", metodo, caminho, "", cabecalhos);
     }
 
-    private static Resposta envia(int porta, String versao, String metodo, String caminho, String... cabecalhos)
+    /** Um POST de JSON, como o de um cliente MCP. */
+    public static Resposta comCorpo(int porta, String caminho, String corpo, String... cabecalhos) throws IOException {
+        return envia(porta, "HTTP/1.0", "POST", caminho, corpo, Stream.concat(Arrays.stream(cabecalhos), Stream.of(
+                "Content-Type: application/json", "Accept: application/json, text/event-stream",
+                "Content-Length: " + corpo.getBytes(StandardCharsets.UTF_8).length)).toArray(String[]::new));
+    }
+
+    private static Resposta envia(int porta, String versao, String metodo, String caminho, String corpo,
+            String... cabecalhos)
             throws IOException {
         String pedido = metodo + " " + caminho + " " + versao + "\r\n"
                 + Arrays.stream(cabecalhos).map(linha -> linha + "\r\n").collect(Collectors.joining())
-                + (versao.equals("HTTP/1.1") ? "Connection: close\r\n" : "") + "\r\n";
+                + (versao.equals("HTTP/1.1") ? "Connection: close\r\n" : "") + "\r\n" + corpo;
         try (Socket conexao = new Socket()) {
             conexao.connect(new InetSocketAddress("127.0.0.1", porta), 5000);
             conexao.setSoTimeout(20_000);

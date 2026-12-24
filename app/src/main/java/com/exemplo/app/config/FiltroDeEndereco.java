@@ -23,6 +23,7 @@ class FiltroDeEndereco extends ValveBase implements AccessLog {
 
     private static final Pattern DAQUI = Pattern.compile("(?:localhost|127\\.0\\.0\\.1|\\[::1])(?::(\\d{1,5}))?",
             Pattern.CASE_INSENSITIVE);
+    private static final String MCP = "/mcp";
     private static final int MAIOR_PORTA = 65535;
     private static final Map<String, String> PROTECAO = Map.of(
             "Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
@@ -42,6 +43,9 @@ class FiltroDeEndereco extends ValveBase implements AccessLog {
         if (!aceita(pedido)) {
             resposta.sendError(semHostLido(pedido, resposta) ? HttpServletResponse.SC_BAD_REQUEST
                     : HttpServletResponse.SC_FORBIDDEN);
+        } else if (MCP.equals(pedido.getDecodedRequestURI()) && !"POST".equals(pedido.getMethod())) {
+            resposta.setHeader("Allow", "POST");
+            resposta.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
         }
         getNext().invoke(pedido, resposta);
     }

@@ -61,7 +61,7 @@ public record BuscaResposta(BuscaPedido pedido, List<Projeto> projetos, Erro err
                 pedido.conversa(ConversaPedido.em(item.sessao(), item.mensagem()), item.mensagem()));
     }
 
-    private static String quantidade(int total) {
+    public static String quantidade(int total) {
         return switch (total) {
             case 0 -> "Nenhuma mensagem encontrada. Tente menos palavras ou outro período.";
             case 1 -> "1 mensagem encontrada";
