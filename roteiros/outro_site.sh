@@ -36,3 +36,10 @@ pede 200 '' / -X OPTIONS --request-target '*'
 pede 403 '' / -X OPTIONS --request-target '*' -H 'Host: mau.exemplo'
 pede 404 'Página não encontrada' /nao-existe
 pede 405 'Pedido não aceito' / -X POST
+for caminho in /mcp /%6dcp; do
+  pede 403 'Pedido recusado' "$caminho" -X POST -H 'Host: mau.exemplo'
+  pede 403 'Pedido recusado' "$caminho" -X POST -H 'Origin: http://mau.exemplo'
+  pede 405 '' "$caminho"
+  pede 405 '' "$caminho" -X OPTIONS -H "Origin: $URL_APP" -H 'Access-Control-Request-Method: POST'
+done
+pede 400 '"error"' /mcp -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{'

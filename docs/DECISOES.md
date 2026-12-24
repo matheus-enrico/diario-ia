@@ -152,6 +152,20 @@ Limites conhecidos:
 - Atalhos de pasta não são seguidos: `/tmp` e `/private/tmp`, no Mac, são pastas diferentes.
 - De um comando só, contam os primeiros 5.000 comandos e 1.000 alvos. Caminho com mais de 1.024 letras não é seguido.
 
+### Escolhas do MCP (#15)
+- As ferramentas conferem os parâmetros, e não a biblioteca: a frase dela é em inglês. Parâmetro desconhecido é erro, porque um filtro com o nome errado, se fosse ignorado, daria uma resposta que parece certa.
+- `projeto` recebe o nome, o caminho da pasta ou os dois como aparecem no trecho. Nome repetido é erro e pede o caminho. Alternativa: o número que a página usa, que ninguém conhece. Fácil de desfazer: sim.
+- A marca `… [cortado]` conta dentro das 300, 500 ou 2.000 letras.
+- Erro não leva o aviso de histórico: a frase é nossa, sem trecho de conversa.
+- `resumo_do_dia` diz que há ações fora da contagem, mas não as lista: para isso há a página.
+- Pedido de outro site e método errado em `/mcp` recebem a página de erro em HTML, como no resto do programa.
+
+Limites conhecidos:
+- O número do pedido (`id`) volta como veio, porque o protocolo exige: um `id` de milhares de letras faz a resposta passar das 20.000.
+- Uma mensagem antiga pode imitar os cabeçalhos da resposta, como `Mensagem: x`. O aviso de histórico no começo vale para tudo.
+- Projeto cujo nome com o caminho passa de 200 letras aparece cortado, e copiar esse valor em `projeto` não o acha.
+- Pedido JSON-RPC com `params` no formato errado responde 500, com frase nossa: o código vem da biblioteca.
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

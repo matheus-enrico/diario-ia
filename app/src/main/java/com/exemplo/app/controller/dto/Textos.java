@@ -10,8 +10,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** Como datas, tipos e resultados são escritos nas páginas. */
-final class Textos {
+/** Como datas, tipos e resultados são escritos nas páginas e no MCP. */
+public final class Textos {
 
     private static final Locale BRASIL = Locale.of("pt", "BR");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' uuuu", BRASIL);
@@ -31,11 +31,11 @@ final class Textos {
         return HORA.format(hora);
     }
 
-    static String quando(LocalDateTime momento) {
+    public static String quando(LocalDateTime momento) {
         return QUANDO.format(momento);
     }
 
-    static String autor(Autor autor) {
+    public static String autor(Autor autor) {
         return switch (autor) {
             case PESSOA -> "Pessoa";
             case IA -> "IA";

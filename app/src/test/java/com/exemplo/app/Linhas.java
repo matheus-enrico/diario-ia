@@ -3,10 +3,13 @@ package com.exemplo.app;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Linhas de registro inventadas, no formato da seção 6 do SPEC. */
 public final class Linhas {
+
+    private static final Pattern CONTROLE = Pattern.compile("\\p{Cntrl}");
 
     private Linhas() {
     }
@@ -111,6 +114,7 @@ public final class Linhas {
     }
 
     private static String json(String texto) {
-        return texto.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+        String pronto = texto.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+        return CONTROLE.matcher(pronto).replaceAll(letra -> "\\\\u%04x".formatted((int) letra.group().charAt(0)));
     }
 }

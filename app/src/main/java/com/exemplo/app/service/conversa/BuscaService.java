@@ -1,6 +1,7 @@
 package com.exemplo.app.service.conversa;
 
 import com.exemplo.app.model.MensagemAchada;
+import com.exemplo.app.model.Projeto;
 import com.exemplo.app.repository.MensagemRepository;
 import com.exemplo.app.repository.MensagemRepository.Filtro;
 import com.exemplo.app.repository.MensagemRepository.Marcas;
@@ -33,6 +34,15 @@ public class BuscaService {
     @Transactional("transacaoDeLeitura")
     public Map<Long, NomeDoProjeto> projetos() {
         return NomeDoProjeto.distintos(projetos.todos());
+    }
+
+    /** Os que têm este nome, ou esta pasta. O nome também vale como a página mostra os repetidos: "loja (/home/ana/loja)". */
+    @Transactional("transacaoDeLeitura")
+    public List<Long> projetosChamados(String nome) {
+        return projetos.todos().stream().filter(projeto -> {
+            NomeDoProjeto dele = NomeDoProjeto.de(projeto);
+            return nome.equals(dele.nome()) || nome.equals(dele.caminho()) || nome.equals(dele.porExtenso());
+        }).map(Projeto::id).toList();
     }
 
     @Transactional("transacaoDeLeitura")

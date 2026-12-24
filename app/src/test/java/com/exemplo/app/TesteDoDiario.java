@@ -154,6 +154,27 @@ public abstract class TesteDoDiario {
         return paginas;
     }
 
+    protected RespostaDoMcp mcp(String ferramenta, String... argumentos) throws IOException {
+        return RespostaDoMcp.de(porta, ferramenta, argumentos);
+    }
+
+    /** O que o servidor MCP mostra dos registros: cada dia e todas as mensagens guardadas, uma a uma. */
+    protected List<String> saidasDoMcp() throws IOException {
+        List<String> saidas = new ArrayList<>();
+        for (String data : diasComAcoes()) {
+            saidas.add(mcp("resumo_do_dia", "data", data).corpo());
+        }
+        for (Map<String, Object> mensagem : banco.sql("""
+                SELECT sessao.codigo AS sessao, mensagem.codigo FROM mensagem JOIN sessao ON sessao.id = mensagem.sessao
+                """).query().listOfRows()) {
+            RespostaDoMcp resposta = mcp("abrir_conversa", "sessao", (String) mensagem.get("sessao"), "mensagem",
+                    (String) mensagem.get("codigo"));
+            assertThat(resposta.erro()).isFalse();
+            saidas.add(resposta.corpo());
+        }
+        return saidas;
+    }
+
     /** Do mais novo para o mais antigo. */
     private List<String> diasComAcoes() {
         return banco.sql("SELECT instante FROM acao ORDER BY instante DESC").query(Long.class).list().stream()

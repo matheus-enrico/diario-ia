@@ -43,9 +43,7 @@ public record BuscaResposta(BuscaPedido pedido, List<Projeto> projetos, Erro err
     public static BuscaResposta de(BuscaPedido pedido, Map<Long, NomeDoProjeto> projetos, Erro erro, Resultados resultados) {
         return new BuscaResposta(pedido, projetos.entrySet().stream().map(projeto -> {
             String codigo = projeto.getKey().toString();
-            NomeDoProjeto nome = projeto.getValue();
-            return new Projeto(codigo, nome.caminho() == null ? nome.nome() : nome.nome() + " (" + nome.caminho() + ")",
-                    codigo.equals(pedido.projeto()));
+            return new Projeto(codigo, projeto.getValue().porExtenso(), codigo.equals(pedido.projeto()));
         }).toList(), erro, resultados);
     }
 
@@ -61,7 +59,7 @@ public record BuscaResposta(BuscaPedido pedido, List<Projeto> projetos, Erro err
                 pedido.conversa(ConversaPedido.em(item.sessao(), item.mensagem()), item.mensagem()));
     }
 
-    private static String quantidade(int total) {
+    public static String quantidade(int total) {
         return switch (total) {
             case 0 -> "Nenhuma mensagem encontrada. Tente menos palavras ou outro período.";
             case 1 -> "1 mensagem encontrada";

@@ -8,6 +8,7 @@ import static com.exemplo.app.Linhas.uso;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import com.exemplo.app.RespostaDoMcp;
 import com.exemplo.app.TesteDoDiario;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -94,8 +95,16 @@ class SegredosTests extends TesteDoDiario {
             tudo.append(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1));
         }
         paginas().forEach(tudo::append);
+        assertThat(saidasDoMcp()).hasSizeGreaterThan(FORMAS.size()).allSatisfy(tudo::append);
         for (String segredo : segredos) {
             assertThat(busca("texto", segredo).textos("resultado-da-busca")).as("semente %d", semente).isEmpty();
+            assertThat(mcp("buscar_conversas", "palavras", segredo).texto()).as("semente %d", semente)
+                    .contains("Nenhuma mensagem encontrada");
+        }
+        for (String palavra : List.of("oculto", "ajude", "rode")) {
+            RespostaDoMcp achadas = mcp("buscar_conversas", "palavras", palavra);
+            assertThat(achadas.partes("Data: ")).as(palavra).hasSize(10);
+            tudo.append(achadas.corpo());
         }
         // O índice da busca guarda as palavras em minúsculas.
         String emMinusculas = tudo.toString().toLowerCase(Locale.ROOT);
@@ -142,6 +151,7 @@ class SegredosTests extends TesteDoDiario {
             assertThat(new String(Files.readAllBytes(arquivo), StandardCharsets.ISO_8859_1).contains(segredo)).isFalse();
         }
         assertThat(paginas()).noneMatch(pagina -> pagina.contains(segredo));
+        assertThat(saidasDoMcp()).isNotEmpty().noneMatch(saida -> saida.contains(segredo));
     }
 
     @Test
