@@ -34,6 +34,11 @@ public record PaginaLida(Document documento) {
                         comClasse(bloco, "fora").stream().flatMap(fora -> links(fora).stream()).toList())).toList();
     }
 
+    /** As linhas de "Merece atenção". */
+    public List<Link> avisos() {
+        return comClasse(documento.getDocumentElement(), "atencao").stream().flatMap(atencao -> links(atencao).stream()).toList();
+    }
+
     /** Cada projeto com as frases dele: "loja-api: Criou 1 arquivo; Acessou o site spring.io". */
     public List<String> resumo() {
         return blocos().stream().map(bloco -> bloco.projeto() + ": " + String.join("; ", bloco.frases())).toList();

@@ -12,6 +12,8 @@ import com.exemplo.app.model.Mensagem;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
 import com.exemplo.app.model.ProblemaDaPasta;
+import com.exemplo.app.model.TextoCru;
+import com.exemplo.app.model.TextoMontado;
 import com.exemplo.app.model.Trecho;
 import com.exemplo.app.model.Uso;
 import com.exemplo.app.repository.Gravador;
@@ -28,6 +30,8 @@ import org.springframework.stereotype.Service;
 public class Rodada {
 
     private static final Logger LOG = LoggerFactory.getLogger(Rodada.class);
+
+    private static final TextoCru CASA = new TextoCru(System.getProperty("user.home"));
 
     private final PastaDeRegistros pasta;
     private final PosicaoRepository posicoes;
@@ -106,6 +110,10 @@ public class Rodada {
     }
 
     private static Acao acao(Uso uso) {
-        return uso.comando() ? Acao.de(uso, Classificador.classifica(uso.detalhe())) : Acao.de(uso);
+        if (!uso.comando()) {
+            return Acao.de(uso);
+        }
+        TextoMontado.Fontes fontes = new TextoMontado.Fontes(uso.detalhe(), uso.pasta().orElse(new TextoCru("")), CASA);
+        return Acao.de(uso, Classificador.classifica(fontes), fontes);
     }
 }

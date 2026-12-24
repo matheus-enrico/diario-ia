@@ -41,6 +41,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             Sorteio sorteio = new Sorteio(new Random(semente));
             leEmPedacos(sorteio);
             assertThat(acoesNosDetalhes()).as("semente %d", semente).isEqualTo(sorteio.esperado());
+            assertThat(acoesNosAvisos()).as("semente %d", semente).isEqualTo(sorteio.avisos);
             assertThat(mensagensGuardadas()).as("semente %d", semente).isEqualTo(sorteio.mensagens);
             for (String texto : sorteio.mensagens.values()) {
                 PaginaLida achadas = busca("texto", texto.substring(texto.lastIndexOf(' ') + 1));
@@ -84,6 +85,21 @@ class OrdemDeLeituraTests extends TesteDoDiario {
         return acoes;
     }
 
+    /** Cada aviso com as ações que ele abre: "projeto-ção1 leu: 14:30 leu /x/.env sucesso". */
+    private Map<String, List<String>> acoesNosAvisos() throws Exception {
+        Map<String, List<String>> avisos = new TreeMap<>();
+        for (PaginaLida.Link aviso : dia("2026-12-23").avisos()) {
+            PaginaLida detalhes = PaginaLida.de(pagina(aviso.endereco()));
+            List<List<String>> itens = detalhes.textos("item", "acao");
+            assertThat(detalhes.textos("quantidade").getFirst()).startsWith(itens.size() + " ");
+            List<String> acoes = new ArrayList<>(itens.stream().flatMap(List::stream).toList());
+            Collections.sort(acoes);
+            String verbo = aviso.texto().replaceAll("^[^:]*: (\\S+).*", "$1");
+            avisos.put(aviso.texto().replaceAll(":.*", "") + " " + verbo, acoes);
+        }
+        return avisos;
+    }
+
     /** Em cada rodada, cada arquivo cresce até um ponto qualquer, até no meio de uma linha ou de uma letra. */
     private void leEmPedacos(Sorteio sorteio) throws IOException {
         Random acaso = sorteio.acaso;
@@ -110,8 +126,16 @@ class OrdemDeLeituraTests extends TesteDoDiario {
         private final List<List<String>> arquivos = new ArrayList<>();
         private final Map<String, List<String>> esperado = new TreeMap<>();
         private final List<String> mostradas = new ArrayList<>();
+        private final Map<String, List<String>> avisos = new TreeMap<>();
+        private final List<Tocado> tocados = new ArrayList<>();
         private final Map<String, String> mensagens = new TreeMap<>();
         private int acoes;
+        /** O instante e o código, que dizem qual é a última, e depois o que a página mostra. */
+        private String ultimoTeste;
+
+        /** O que a sessão tocou e pode virar aviso, conforme o projeto que ela tiver. */
+        private record Tocado(String verbo, String projeto, String acao) {
+        }
 
         Sorteio(Random acaso) {
             this.acaso = acaso;
@@ -125,6 +149,7 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             }
             arquivos.forEach(linhas -> Collections.shuffle(linhas, acaso));
             arquivos.removeIf(List::isEmpty);
+            avisos.values().forEach(Collections::sort);
         }
 
         Map<String, List<String>> esperado() {
@@ -139,6 +164,8 @@ class OrdemDeLeituraTests extends TesteDoDiario {
             String pasta = "/home/ana/" + projeto;
             int caso = acaso.nextInt(4);
             mostradas.clear();
+            tocados.clear();
+            ultimoTeste = null;
             sorteiaMensagens(sessao);
             int dono = 100 + acaso.nextInt(100);
             if (caso == 0) {
@@ -156,6 +183,15 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                 engana(quantos(), 0, (enganosa, hora) -> daIa(sessao, enganosa, hora, true));
             }
             esperado.computeIfAbsent(projeto, novo -> new ArrayList<>()).addAll(mostradas);
+            if (ultimoTeste != null && ultimoTeste.endsWith(" falha")) {
+                tocados.add(new Tocado("terminou", "", ultimoTeste.substring(ultimoTeste.indexOf(' ') + 1)));
+            }
+            for (Tocado tocado : tocados) {
+                boolean apagou = tocado.verbo().equals("apagou");
+                if (!apagou || !projeto.equals("pasta desconhecida") && !projeto.equals(tocado.projeto())) {
+                    avisos.computeIfAbsent(projeto + " " + tocado.verbo(), novo -> new ArrayList<>()).add(tocado.acao());
+                }
+            }
         }
 
         /** Sem pasta: não mudam o projeto da sessão. A última palavra de cada uma não se repete em nenhuma outra. */
@@ -201,7 +237,8 @@ class OrdemDeLeituraTests extends TesteDoDiario {
         private String sorteiaAcao(String sessao, String hora, String codigo) {
             String nome = "a" + acaso.nextInt(4);
             String quando = hora.substring(11, 16);
-            int ferramenta = acaso.nextInt(5);
+            int ferramenta = acaso.nextInt(8);
+            String alvo = "projeto-ção" + acaso.nextInt(3);
             String resultado = sorteiaResultado(sessao, hora, codigo, ferramenta == 0);
             boolean executada = !resultado.equals("não executada");
             boolean gravou = resultado.equals("sucesso") || resultado.equals("criou");
@@ -214,6 +251,27 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                 case 2 -> mostradas.add(executada ? nome + ".io: " + quando + " acessou site " + fim
                         : comeco + " acessou site " + nome + ".io " + fim);
                 case 3 -> mostradas.add((executada ? ": " + quando : comeco) + " outro comando ls " + nome + " " + fim);
+                case 5 -> {
+                    String acao = " apagou rm /home/ana/" + alvo + "/" + nome + " " + fim;
+                    mostradas.add((executada ? ": " + quando : comeco) + acao);
+                    if (executada) {
+                        tocados.add(new Tocado("apagou", alvo, quando + acao));
+                    }
+                }
+                case 7 -> {
+                    mostradas.add((executada ? ": " + quando : comeco) + " rodou testes mvn test " + fim);
+                    String teste = hora + codigo + " " + quando + " rodou testes mvn test " + fim;
+                    if (executada && (ultimoTeste == null || teste.compareTo(ultimoTeste) > 0)) {
+                        ultimoTeste = teste;
+                    }
+                }
+                case 6 -> {
+                    if (executada) {
+                        tocados.add(new Tocado("leu", "", quando + " leu " + fim));
+                    } else {
+                        mostradas.add(comeco + " leu /x/" + nome + "/.env " + fim);
+                    }
+                }
                 default -> {
                     if (!executada) {
                         mostradas.add(comeco + " leu /x/" + nome + " " + fim);
@@ -225,6 +283,9 @@ class OrdemDeLeituraTests extends TesteDoDiario {
                 case 1 -> bloco(codigo, "Edit", "file_path", "/x/" + nome);
                 case 2 -> bloco(codigo, "WebFetch", "url", "https://" + nome + ".io/" + codigo);
                 case 3 -> bloco(codigo, "Bash", "command", "ls " + nome);
+                case 5 -> bloco(codigo, "Bash", "command", "rm /home/ana/" + alvo + "/" + nome);
+                case 7 -> bloco(codigo, "Bash", "command", "mvn test");
+                case 6 -> bloco(codigo, "Read", "file_path", "/x/" + nome + "/.env");
                 default -> bloco(codigo, "Read", "file_path", "/x/" + nome);
             };
         }

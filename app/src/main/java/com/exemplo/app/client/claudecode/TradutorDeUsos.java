@@ -1,5 +1,7 @@
 package com.exemplo.app.client.claudecode;
 
+import com.exemplo.app.model.Dependencias;
+import com.exemplo.app.model.Mudanca;
 import com.exemplo.app.model.TextoCru;
 import com.exemplo.app.model.Tipo;
 import com.exemplo.app.model.Uso;
@@ -10,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 
 /** As ações de uma linha da IA, com o tipo de cada uma pela ferramenta que ela usou. */
@@ -46,7 +49,23 @@ final class TradutorDeUsos {
         };
         // Sem o arquivo ou o site, não dá para dizer o que a ação fez: sobra o nome da ferramenta.
         return new Uso(Campos.identificador(bloco.path("id")), detalhe.isPresent() ? tipo : Tipo.OUTRO,
-                new TextoCru(detalhe.orElse(ferramenta)), comando && detalhe.isPresent());
+                new TextoCru(detalhe.orElse(ferramenta)), comando && detalhe.isPresent(), pasta,
+                detalhe.filter(Dependencias::moramEm).flatMap(caminho -> mudanca(tipo, entrada)));
+    }
+
+    private static Optional<Mudanca> mudanca(Tipo tipo, JsonNode entrada) {
+        return switch (tipo) {
+            case ESCREVEU -> Optional.of(new Mudanca(new TextoCru(""), new TextoCru(entrada.path("content").asString(""))));
+            case ALTEROU -> {
+                List<JsonNode> edicoes = entrada.path("edits").isArray() ? entrada.path("edits").valueStream().toList() : List.of(entrada);
+                yield Optional.of(new Mudanca(junta(edicoes, "old_string"), junta(edicoes, "new_string")));
+            }
+            default -> Optional.empty();
+        };
+    }
+
+    private static TextoCru junta(List<JsonNode> edicoes, String campo) {
+        return new TextoCru(edicoes.stream().map(edicao -> edicao.path(campo).asString("")).collect(Collectors.joining("\n")));
     }
 
     private static Tipo tipo(String ferramenta) {

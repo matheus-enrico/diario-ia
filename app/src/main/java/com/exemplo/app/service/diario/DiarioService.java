@@ -3,13 +3,16 @@ package com.exemplo.app.service.diario;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 
+import com.exemplo.app.model.AvisoContado;
 import com.exemplo.app.model.Contagem;
 import com.exemplo.app.model.Periodo;
 import com.exemplo.app.model.Projeto;
 import com.exemplo.app.model.SiteAcessado;
 import com.exemplo.app.model.Tipo;
 import com.exemplo.app.repository.AcaoRepository;
+import com.exemplo.app.repository.AvisoRepository;
 import com.exemplo.app.repository.ProjetoRepository;
 import com.exemplo.app.repository.ResumoRepository;
 import java.time.LocalDate;
@@ -29,12 +32,15 @@ public class DiarioService {
     private final AcaoRepository acoes;
     private final ProjetoRepository projetos;
     private final ResumoRepository resumo;
+    private final AvisoRepository avisos;
     private final Calendario calendario;
 
-    public DiarioService(AcaoRepository acoes, ProjetoRepository projetos, ResumoRepository resumo, Calendario calendario) {
+    public DiarioService(AcaoRepository acoes, ProjetoRepository projetos, ResumoRepository resumo, AvisoRepository avisos,
+            Calendario calendario) {
         this.acoes = acoes;
         this.projetos = projetos;
         this.resumo = resumo;
+        this.avisos = avisos;
         this.calendario = calendario;
     }
 
@@ -50,9 +56,14 @@ public class DiarioService {
         Map<Long, List<String>> sites = resumo.sites(periodo).stream()
                 .collect(groupingBy(SiteAcessado::projeto, mapping(SiteAcessado::site, toList())));
         Set<Long> comFora = resumo.comForaDaContagem(periodo);
-        List<Projeto> comBloco = projetos.comAcoes(periodo).stream()
+        List<AvisoContado> contados = avisos.avisos(periodo);
+        Set<Long> comAviso = contados.stream().map(AvisoContado::projeto).collect(toSet());
+        List<Projeto> comAcoes = projetos.comAcoes(periodo);
+        List<Projeto> comBloco = comAcoes.stream()
                 .filter(projeto -> contagens.containsKey(projeto.id()) || comFora.contains(projeto.id())).toList();
-        Map<Long, NomeDoProjeto> nomesDosProjetos = NomeDoProjeto.distintos(comBloco);
+        // Um projeto em que a IA só leu arquivos não tem bloco, mas pode ter aviso.
+        Map<Long, NomeDoProjeto> nomesDosProjetos = NomeDoProjeto.distintos(comAcoes.stream()
+                .filter(projeto -> comBloco.contains(projeto) || comAviso.contains(projeto.id())).toList());
         List<Dia.Bloco> blocos = comBloco.stream().map(projeto -> {
             List<Contagem> linhas = contagens.getOrDefault(projeto.id(), List.of()).stream()
                     .sorted(Comparator.comparing(Contagem::linha)).toList();
@@ -63,7 +74,16 @@ public class DiarioService {
                     linhas.stream().skip(inteiras).map(linha -> new Dia.Frase(linha.linha(), Frases.pedaco(linha, nomes))).toList(),
                     comFora.contains(projeto.id()));
         }).toList();
-        return new Dia(data, blocos, contagens.isEmpty() ? semResumo(periodo) : Dia.Conteudo.RESUMO, vizinhos(periodo));
+        return new Dia(data, atencao(contados, nomesDosProjetos), blocos, contagens.isEmpty() ? semResumo(periodo) : Dia.Conteudo.RESUMO, vizinhos(periodo));
+    }
+
+    private List<Dia.ItemDeAtencao> atencao(List<AvisoContado> contados, Map<Long, NomeDoProjeto> nomes) {
+        return contados.stream().sorted(Comparator.comparing(AvisoContado::aviso)).map(aviso -> {
+            NomeDoProjeto nome = nomes.get(aviso.projeto());
+            return new Dia.ItemDeAtencao(aviso.projeto(), aviso.aviso(), nome.nome()
+                    + (nome.caminho() == null ? "" : " (" + nome.caminho() + ")") + ": "
+                    + FrasesDeAvisos.frase(aviso, calendario.hora(aviso.ultimo())));
+        }).toList();
     }
 
     private Dia.Conteudo semResumo(Periodo periodo) {

@@ -1,7 +1,9 @@
 package com.exemplo.app.controller;
 
+import static com.exemplo.app.Linhas.comBlocos;
 import static com.exemplo.app.Linhas.criou;
 import static com.exemplo.app.Linhas.deuCerto;
+import static com.exemplo.app.Linhas.edicao;
 import static com.exemplo.app.Linhas.falhou;
 import static com.exemplo.app.Linhas.recusada;
 import static com.exemplo.app.Linhas.retorno;
@@ -134,6 +136,14 @@ class ResumoDoDiaTests extends TesteDoDiario {
                 "is_error":true,"content":[{"type":"text","text":"Permission to use Bash has been denied"}]""", null));
         linhas.add(uso("s1", LOJA, HORA, "toolu_c", "WebFetch", "url", "https://recusado.io"));
         linhas.add(recusada("s1", HORA, "toolu_c"));
+        linhas.add(uso("s1", LOJA, HORA, "toolu_f", "Bash", "command", "cat .env && cat ~/.netrc"));
+        linhas.add(recusada("s1", HORA, "toolu_f"));
+        arquivo("Read", ".env", "nada");
+        linhas.add(recusada("s1", HORA, "toolu_" + linhas.size()));
+        linhas.add(uso("s1", LOJA, HORA, "toolu_g", "Bash", "command", "npm i zod; mvn test"));
+        linhas.add(recusada("s1", HORA, "toolu_g"));
+        linhas.add(comBlocos("s1", LOJA, HORA, false, List.of(edicao("toolu_h", "build.gradle", "", "implementation 'a:b:1'"))));
+        linhas.add(recusada("s1", HORA, "toolu_h"));
         // O bloco existe só para levar ao que ficou de fora.
         assertThat(resumo()).containsExactly("loja-api: ");
         assertThat(dia(DIA).texto()).doesNotContain("atenção", "recusado.txt", "recusado.io", "rm -rf");

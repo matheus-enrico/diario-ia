@@ -1,6 +1,7 @@
 package com.exemplo.app.repository;
 
 import com.exemplo.app.model.Acao;
+import com.exemplo.app.model.Chave;
 import com.exemplo.app.model.Efeito;
 import com.exemplo.app.model.Identificador;
 import com.exemplo.app.model.LinhaRecusada;
@@ -9,9 +10,11 @@ import com.exemplo.app.model.Mensagem;
 import com.exemplo.app.model.Pasta;
 import com.exemplo.app.model.PosicaoLida;
 import com.exemplo.app.model.Retorno;
+import com.exemplo.app.model.Suspeita;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -131,6 +134,7 @@ public class Gravador {
                 .update();
         if (novas > 0) {
             acao.efeitos().forEach(efeito -> gravaEfeito(acao.codigo(), efeito));
+            acao.suspeitas().forEach(suspeita -> gravaSuspeita(acao.codigo(), suspeita));
         }
     }
 
@@ -143,6 +147,20 @@ public class Gravador {
                 .param("tipo", nome(efeito.tipo()))
                 .param("chave", efeito.chave() == null ? "" : efeito.chave().valor())
                 .param("alvo", efeito.alvo() == null ? "" : efeito.alvo().valor())
+                .update();
+    }
+
+    private void gravaSuspeita(Identificador acao, Suspeita suspeita) {
+        banco.sql("""
+                INSERT INTO suspeita (acao, aviso, chave, alvo, pastas, so_se_criou)
+                VALUES ((SELECT id FROM acao WHERE codigo = :codigo), :aviso, :chave, :alvo, :pastas, :soSeCriou)
+                """)
+                .param("codigo", acao.valor())
+                .param("aviso", nome(suspeita.aviso()))
+                .param("chave", suspeita.chave().valor())
+                .param("alvo", suspeita.alvo().valor())
+                .param("pastas", suspeita.pastas().stream().map(Chave::valor).collect(Collectors.joining(" ")))
+                .param("soSeCriou", suspeita.soSeCriou() ? 1 : 0)
                 .update();
     }
 

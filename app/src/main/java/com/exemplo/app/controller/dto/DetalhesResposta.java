@@ -11,7 +11,7 @@ import java.util.List;
 public record DetalhesResposta(LocalDate data, String dia, Projeto projeto, String titulo, String quantidade, List<Grupo> grupos,
         Paginas paginas) {
 
-    private static final String FORA = "fora";
+    private static final String FORA = "linha=fora";
 
     public record Projeto(long codigo, String nome, String caminho) {
     }
@@ -27,17 +27,24 @@ public record DetalhesResposta(LocalDate data, String dia, Projeto projeto, Stri
     public record Acao(String hora, String tipo, String comeco, String detalhe, String resultado) {
     }
 
-    /** Nesta linha, a página atual, quantas há, e as vizinhas. */
-    public record Paginas(String linha, int atual, int total, Integer anterior, Integer seguinte) {
+    /**
+     * A página atual, quantas há, e os endereços das vizinhas.
+     *
+     * @param fora se são as ações que nenhuma linha conta
+     */
+    public record Paginas(boolean fora, int atual, int total, String anterior, String seguinte) {
     }
 
-    public static DetalhesResposta de(Detalhes detalhes, long projeto, String linha) {
+    /** @param escolha a linha ou o aviso, como no endereço: "linha=testes" */
+    public static DetalhesResposta de(Detalhes detalhes, long projeto, String escolha) {
         int pagina = detalhes.pagina();
+        boolean fora = FORA.equals(escolha);
+        String endereco = "/detalhes?dia=" + detalhes.data() + "&projeto=" + projeto + "&" + escolha + "&pagina=";
         return new DetalhesResposta(detalhes.data(), Textos.dia(detalhes.data()),
                 new Projeto(projeto, detalhes.projeto().nome(), detalhes.projeto().caminho()),
-                FORA.equals(linha) ? "Fora da contagem" : detalhes.frase(), detalhes.quantidade(), grupos(detalhes.itens()),
-                new Paginas(linha, pagina, detalhes.paginas(), pagina == 1 ? null : pagina - 1,
-                        pagina == detalhes.paginas() ? null : pagina + 1));
+                fora ? "Fora da contagem" : detalhes.frase(), detalhes.quantidade(), grupos(detalhes.itens()),
+                new Paginas(fora, pagina, detalhes.paginas(), pagina == 1 ? null : endereco + (pagina - 1),
+                        pagina == detalhes.paginas() ? null : endereco + (pagina + 1)));
     }
 
     private static List<Grupo> grupos(List<Detalhes.Item> itens) {

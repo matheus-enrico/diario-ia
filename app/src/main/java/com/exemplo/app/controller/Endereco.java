@@ -1,6 +1,7 @@
 package com.exemplo.app.controller;
 
 import com.exemplo.app.controller.dto.ErroResposta;
+import com.exemplo.app.model.Aviso;
 import com.exemplo.app.model.Linha;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -50,6 +51,11 @@ final class Endereco {
     static Linha linha(String texto) {
         return FORA.equals(texto) ? null : Arrays.stream(Linha.values())
                 .filter(linha -> linha.name().toLowerCase(Locale.ROOT).equals(texto)).findFirst()
+                .orElseThrow(Endereco::paginaNaoEncontrada);
+    }
+
+    static Aviso aviso(String texto) {
+        return Arrays.stream(Aviso.values()).filter(aviso -> aviso.name().toLowerCase(Locale.ROOT).equals(texto)).findFirst()
                 .orElseThrow(Endereco::paginaNaoEncontrada);
     }
 

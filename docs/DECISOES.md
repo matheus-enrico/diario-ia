@@ -133,6 +133,25 @@ Limites conhecidos:
 - A mesma mensagem copiada para outra sessão aparece só numa delas, a lida primeiro.
 - "Voltar para o dia", na busca, leva a hoje, e não ao dia de onde a pessoa veio.
 
+### Escolhas dos avisos (#16)
+- "(falhou)" só aparece se nenhuma das ações do aviso deu certo. A hora é sempre a da última. Motivo: se uma tentativa funcionou, o arquivo foi lido ou apagado, e dizer "falhou" esconderia isso. Os detalhes mostram o resultado de cada ação. Fácil de desfazer: sim.
+- "Instalou" conta pacotes, sem a versão. Numa edição do `pom.xml` ou do `build.gradle`, mostra o nome da dependência, como `org.mapstruct:mapstruct`. `MultiEdit` vale como `Edit`.
+- `Write` que falhou não avisa: não dá para saber se ele criaria o arquivo.
+- "Terminou com testes falhando" conta sessões e não leva "(falhou)", porque falhar já é o aviso.
+- `. arquivo` é o mesmo comando que `source arquivo`, e avisa igual.
+- `.env` numa pasta que depende de variável (`cat $DIR/.env`) avisa, porque o nome basta. Em apagar, caminho com variável nunca avisa.
+- Apagar a própria pasta do projeto não é "fora". Apagar uma pasta acima dele é.
+- Um `cd` que talvez não aconteça (dentro de `if` ou `for`, ou depois de `||`) deixa a pasta desconhecida: daí em diante, só caminho completo avisa.
+- `git clean -n` e `git rm --cached` não avisam, embora contem como "apagou".
+- Os avisos saem na ordem da tabela do SPEC, e não por hora.
+
+Limites conhecidos:
+- Não avisam: `cat < .env`, `cat .env*`, `rm` numa lista entre chaves com barra (`{a,../b}/x`), `find ... -exec rm`, `implementation 'a:b:1', 'c:d:1'` (só a primeira) e pacote instalado de um arquivo (`apt install ./x.deb`).
+- `sudo -D pasta`, `env -C pasta` e `command cd pasta` não mudam a pasta seguida: o caminho relativo depois deles pode sair errado.
+- Instalar com `--dry-run` avisa, como se tivesse instalado.
+- Atalhos de pasta não são seguidos: `/tmp` e `/private/tmp`, no Mac, são pastas diferentes.
+- De um comando só, contam os primeiros 5.000 comandos e 1.000 alvos. Caminho com mais de 1.024 letras não é seguido.
+
 ### Pendências
 - Disco cheio ou banco ocupado só aparece no log, e a página não avisa que os registros novos não entraram. Nenhum critério pedia; o programa tenta de novo a cada 30 segundos (#4).
 - Numa pasta compartilhada, um `-wal` ou `-shm` deixado antes por outra pessoa só gera aviso no log. No lugar padrão, `~/.diario`, isso não acontece (#4).

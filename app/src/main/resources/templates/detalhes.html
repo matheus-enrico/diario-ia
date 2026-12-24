@@ -14,8 +14,8 @@
     <p><time th:datetime="${detalhes.data()}" th:text="${detalhes.dia()}"></time></p>
     <h2 th:if="${detalhes.titulo() != null}" th:text="${detalhes.titulo()}"></h2>
     <p class="quantidade" th:if="${detalhes.quantidade() != null}" th:text="${detalhes.quantidade()}"></p>
-    <p th:if="${detalhes.quantidade() == null and detalhes.paginas().linha() != 'fora'}">Nada nesta linha neste dia.</p>
-    <p th:if="${detalhes.grupos().isEmpty() and detalhes.paginas().linha() == 'fora'}">Nada ficou fora da contagem neste dia.</p>
+    <p th:if="${detalhes.quantidade() == null and !detalhes.paginas().fora()}">Nada nesta linha neste dia.</p>
+    <p th:if="${detalhes.grupos().isEmpty() and detalhes.paginas().fora()}">Nada ficou fora da contagem neste dia.</p>
     <th:block th:each="grupo : ${detalhes.grupos()}">
         <h3 class="grupo" th:if="${grupo.titulo() != null}" th:text="${grupo.titulo()}"></h3>
         <section th:class="${grupo.titulo() == null ? 'item' : 'avulso'}" th:each="item : ${grupo.itens()}">
@@ -35,9 +35,9 @@
         </section>
     </th:block>
     <nav aria-label="Páginas" th:if="${detalhes.paginas().total() > 1}">
-        <a class="botao" th:if="${detalhes.paginas().anterior() != null}" th:href="@{/detalhes(dia=${detalhes.data()},projeto=${detalhes.projeto().codigo()},linha=${detalhes.paginas().linha()},pagina=${detalhes.paginas().anterior()})}">Página anterior</a>
+        <a class="botao" th:if="${detalhes.paginas().anterior() != null}" th:href="${detalhes.paginas().anterior()}">Página anterior</a>
         <span class="pagina" th:text="'Página ' + ${detalhes.paginas().atual()} + ' de ' + ${detalhes.paginas().total()}"></span>
-        <a class="botao" th:if="${detalhes.paginas().seguinte() != null}" th:href="@{/detalhes(dia=${detalhes.data()},projeto=${detalhes.projeto().codigo()},linha=${detalhes.paginas().linha()},pagina=${detalhes.paginas().seguinte()})}">Página seguinte</a>
+        <a class="botao" th:if="${detalhes.paginas().seguinte() != null}" th:href="${detalhes.paginas().seguinte()}">Página seguinte</a>
     </nav>
 </main>
 </body>

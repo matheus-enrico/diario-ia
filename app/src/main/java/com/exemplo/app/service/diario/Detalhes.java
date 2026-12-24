@@ -7,7 +7,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * Uma página das ações por trás de uma linha do resumo, ou de tudo o que nenhuma linha conta. A frase e a quantidade são do que
+ * Uma página das ações por trás de uma linha do resumo ou de um aviso, ou de tudo o que nenhuma linha conta. A frase e a quantidade são do que
  * a linha conta, em todas as páginas, e nulas quando ela não conta nada.
  */
 public record Detalhes(LocalDate data, NomeDoProjeto projeto, String frase, String quantidade, List<Item> itens, int pagina,
@@ -20,7 +20,7 @@ public record Detalhes(LocalDate data, NomeDoProjeto projeto, String frase, Stri
         SEM_SUCESSO
     }
 
-    /** O que a linha conta: um arquivo, um site ou uma ação. Só arquivo e site contados têm alvo. */
+    /** O que a linha conta: um arquivo, um site ou uma ação. Nas linhas, só arquivo e site contados têm alvo. */
     public record Item(Grupo grupo, String alvo, List<AcaoDoItem> acoes) {
     }
 

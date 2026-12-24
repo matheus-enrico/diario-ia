@@ -69,6 +69,16 @@ details[open] .comeco {
     font-size: 1.125rem;
 }
 
+.atencao {
+    margin: 1rem 0;
+    padding: 0.5rem 0.75rem;
+    border-left: 0.25rem solid #b3261e;
+}
+
+.atencao h3 {
+    margin-top: 0;
+}
+
 .fora {
     margin: 0.25rem 0 0;
 }

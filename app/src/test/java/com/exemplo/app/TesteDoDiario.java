@@ -133,6 +133,9 @@ public abstract class TesteDoDiario {
         List<String> paginas = new ArrayList<>(List.of(pagina()));
         for (String data : diasComAcoes()) {
             paginas.add(pagina("/?dia=" + data));
+            for (PaginaLida.Link aviso : dia(data).avisos()) {
+                paginas.add(pagina(aviso.endereco()));
+            }
             for (PaginaLida.Bloco bloco : dia(data).blocos()) {
                 for (PaginaLida.Link linha : bloco.linhas()) {
                     paginas.add(pagina(linha.endereco()));
