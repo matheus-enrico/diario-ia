@@ -26,7 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 @ExtendWith(OutputCaptureExtension.class)
 class SegredosTests extends TesteDoDiario {
 
-    private static final int SORTEIOS = 480;
+    private static final int SORTEIOS = 720;
     private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final String HORA = "2026-12-23T14:30:00.000Z";
     private static final String LOJA = "/home/ana/loja-api";
@@ -51,6 +51,9 @@ class SegredosTests extends TesteDoDiario {
             (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "WebFetch", "url", "https://x.exemplo/?" + texto),
             (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, texto, "x", texto),
             (sessao, codigo, texto) -> uso(sessao, "/home/ana/" + texto + "/loja", HORA, codigo, "Bash", "command", "ls"),
+            (sessao, codigo, texto) -> uso(sessao, "/home/ana/" + texto, HORA, codigo, "Bash", "command", "rm -rf ../x/\"" + texto + "\"/y ../z"),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "Bash", "command", "cat ~/" + texto + "/.env '" + texto + ".pem'"),
+            (sessao, codigo, texto) -> uso(sessao, LOJA, HORA, codigo, "Read", "file_path", "/x/" + texto + "/.env"),
             (sessao, codigo, texto) -> mensagem("user", sessao, LOJA, HORA, codigo, "ajude aqui: " + texto),
             (sessao, codigo, texto) -> mensagem("assistant", sessao, LOJA, HORA, codigo, "Rode `" + texto + "` agora"));
 

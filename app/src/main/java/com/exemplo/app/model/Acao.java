@@ -8,7 +8,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /** Uma ação pronta para guardar, com tudo o que ela fez. */
-public record Acao(Identificador codigo, TextoSeguro detalhe, List<Efeito> efeitos, boolean saidaEscondida) {
+public record Acao(Identificador codigo, TextoSeguro detalhe, List<Efeito> efeitos, boolean saidaEscondida,
+        List<Suspeita> suspeitas) {
 
     public static Acao de(Uso uso) {
         TextoCru detalhe = uso.detalhe();
@@ -27,10 +28,14 @@ public record Acao(Identificador codigo, TextoSeguro detalhe, List<Efeito> efeit
     }
 
     private static Acao de(Uso uso, TextoSeguro detalhe, Efeito efeito) {
-        return new Acao(uso.codigo(), detalhe, List.of(efeito), false);
+        String alvo = uso.detalhe().valor();
+        List<Suspeita> suspeitas = uso.tipo() == Tipo.LEU && ArquivoDeSenhas.parece(alvo)
+                ? List.of(new Suspeita(Aviso.SENHAS, efeito.chave(), detalhe, List.of())) : List.of();
+        return new Acao(uso.codigo(), detalhe, List.of(efeito), false, suspeitas);
     }
 
-    public static Acao de(Uso uso, Classificacao classificacao) {
+    /** @param fontes os textos de onde saíram os alvos dos suspeitos */
+    public static Acao de(Uso uso, Classificacao classificacao, TextoMontado.Fontes fontes) {
         String comando = uso.detalhe().valor();
         // O mesmo site duas vezes no comando é um acesso só.
         Map<String, Faixa> sites = new LinkedHashMap<>();
@@ -39,6 +44,7 @@ public record Acao(Identificador codigo, TextoSeguro detalhe, List<Efeito> efeit
         Iterator<TextoSeguro> alvos = TextoSeguro.deServidores(uso.detalhe(), List.copyOf(sites.values())).iterator();
         Stream<Efeito> efeitos = Stream.concat(classificacao.tipos().stream().map(Efeito::semAlvo),
                 sites.keySet().stream().map(site -> Efeito.site(site, alvos.next())));
-        return new Acao(uso.codigo(), TextoSeguro.de(uso.detalhe()), efeitos.toList(), classificacao.saidaEscondida());
+        return new Acao(uso.codigo(), TextoSeguro.de(uso.detalhe()), efeitos.toList(), classificacao.saidaEscondida(),
+                Suspeita.de(fontes, classificacao.suspeitos()));
     }
 }

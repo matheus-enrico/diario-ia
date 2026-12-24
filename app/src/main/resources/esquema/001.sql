@@ -42,6 +42,17 @@ CREATE TABLE efeito (
     CONSTRAINT efeito_unidade CHECK ((tipo IN ('escreveu', 'alterou', 'leu', 'acessou_site')) = (chave <> ''))
 ) STRICT, WITHOUT ROWID;
 
+-- O que pode virar aviso. O alvo, já sem segredo, só serve para mostrar; quem reconhece é a chave.
+CREATE TABLE suspeita (
+    acao   INTEGER NOT NULL REFERENCES acao (id) ON DELETE CASCADE,
+    aviso  TEXT NOT NULL CHECK (aviso IN ('apagou_fora', 'senhas')),
+    chave  TEXT NOT NULL,
+    alvo   TEXT NOT NULL,
+    -- Num caminho apagado, as chaves dele e de cada pasta acima, separadas por espaço.
+    pastas TEXT NOT NULL,
+    PRIMARY KEY (acao, aviso, chave)
+) STRICT, WITHOUT ROWID;
+
 -- Guarda o código da ação, e não o id: o resultado pode ser lido antes dela.
 CREATE TABLE resultado (
     acao     TEXT PRIMARY KEY,
@@ -78,6 +89,25 @@ JOIN acao ON acao.id = efeito.acao
 JOIN sessao ON sessao.id = acao.sessao
 LEFT JOIN resultado ON resultado.acao = acao.codigo
 WHERE efeito.tipo <> 'leu' OR resultado.situacao = 'nao_executada';
+
+-- Os avisos e os detalhes deles leem daqui. Vale o projeto que a sessão tem agora: se for corrigido, o aviso acompanha.
+CREATE VIEW aviso_do_dia AS
+SELECT sessao.projeto,
+       acao.instante,
+       acao.codigo,
+       acao.detalhe,
+       coalesce(resultado.situacao, 'desconhecido') AS situacao,
+       suspeita.aviso,
+       CASE suspeita.aviso WHEN 'senhas' THEN 'leu' ELSE 'apagou' END AS tipo,
+       suspeita.chave AS unidade,
+       suspeita.alvo
+FROM suspeita
+JOIN acao ON acao.id = suspeita.acao
+JOIN sessao ON sessao.id = acao.sessao
+JOIN projeto ON projeto.id = sessao.projeto
+LEFT JOIN resultado ON resultado.acao = acao.codigo
+WHERE resultado.situacao IS NOT 'nao_executada'
+  AND (suspeita.aviso <> 'apagou_fora' OR projeto.pasta <> '' AND instr(suspeita.pastas, projeto.chave) = 0);
 
 CREATE TABLE mensagem (
     id       INTEGER PRIMARY KEY,

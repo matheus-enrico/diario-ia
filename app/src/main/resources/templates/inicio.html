@@ -26,6 +26,15 @@
         <a th:href="@{/(dia=${dia.ultimo().data()})}"
            th:text="'Ver o último dia com ações: ' + ${dia.ultimo().titulo()}"></a>
     </p>
+    <section class="atencao" th:unless="${dia.avisos().isEmpty()}">
+        <h3>Merece atenção</h3>
+        <ul>
+            <li th:each="aviso : ${dia.avisos()}">
+                <a th:href="@{/detalhes(dia=${dia.data()},projeto=${aviso.projeto()},aviso=${aviso.codigo()})}"
+                   th:text="${aviso.frase()}"></a>
+            </li>
+        </ul>
+    </section>
     <section class="projeto" th:each="projeto : ${dia.projetos()}">
         <h3>
             <span class="nome" th:text="${projeto.nome()}"></span>

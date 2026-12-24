@@ -46,7 +46,7 @@ final class TradutorDeUsos {
         };
         // Sem o arquivo ou o site, não dá para dizer o que a ação fez: sobra o nome da ferramenta.
         return new Uso(Campos.identificador(bloco.path("id")), detalhe.isPresent() ? tipo : Tipo.OUTRO,
-                new TextoCru(detalhe.orElse(ferramenta)), comando && detalhe.isPresent());
+                new TextoCru(detalhe.orElse(ferramenta)), comando && detalhe.isPresent(), pasta);
     }
 
     private static Tipo tipo(String ferramenta) {

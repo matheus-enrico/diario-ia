@@ -15,8 +15,10 @@ final class Separador {
     private final String texto;
     private final Heredocs heredocs;
     private final Montagem montagem;
-    private final List<List<Palavra>> comandos = new ArrayList<>();
+    private final List<Comando> comandos = new ArrayList<>();
     private int i;
+    /** Os parênteses abertos desde o último comando. */
+    private int abertos;
     /** Quantos comandos, do começo, têm o código de saída escondido pelo que veio depois. */
     private int escondidos;
     /** Os que terminaram em ";" ou quebra de linha: só ficam escondidos se vier outro comando. */
@@ -38,7 +40,7 @@ final class Separador {
     }
 
     /** As palavras de cada comando, sem os redirecionamentos. */
-    List<List<Palavra>> comandos() {
+    List<Comando> comandos() {
         return comandos;
     }
 
@@ -76,6 +78,7 @@ final class Separador {
     private void comum(char letra) {
         if (letra == '(' && montagem.vazia() && !texto.startsWith("((", i)) {
             // Um parêntese no lugar do comando só junta comandos: o que está dentro também roda.
+            abertos++;
             i++;
         } else if ("'\"`(".indexOf(letra) >= 0) {
             grupo(i);
@@ -117,16 +120,23 @@ final class Separador {
         switch (letra) {
             case '\n' -> {
                 terminados = comandos.size();
+                separados(Comando.Separacao.LINHA);
                 i = heredocs.pula(i + 1);
             }
             case ';' -> {
                 terminados = comandos.size();
+                separados(Comando.Separacao.LINHA);
                 i++;
             }
-            case ')' -> i++;
+            case ')' -> {
+                fechaParentese();
+                i++;
+            }
             default -> {
                 boolean ambos = texto.startsWith("&&", i);
                 escondidos = ambos ? escondidos : comandos.size();
+                separados(ambos ? Comando.Separacao.E : texto.startsWith("||", i) ? Comando.Separacao.OU
+                        : letra == '|' ? Comando.Separacao.BARRA_VERTICAL : Comando.Separacao.SEGUNDO_PLANO);
                 i += ambos || texto.startsWith("||", i) || texto.startsWith("|&", i) ? 2 : 1;
             }
         }
@@ -136,7 +146,23 @@ final class Separador {
         List<Palavra> palavras = montagem.fechaComando(i);
         if (!palavras.isEmpty()) {
             escondidos = Math.max(escondidos, terminados);
-            comandos.add(palavras);
+            comandos.add(new Comando(palavras, abertos, Comando.Fim.NENHUM));
+            abertos = 0;
+        }
+    }
+
+    /** Só o primeiro separador depois de um comando conta: numa linha em branco, a quebra já não diz nada dele. */
+    private void separados(Comando.Separacao separacao) {
+        if (!comandos.isEmpty()) {
+            comandos.add(comandos.removeLast().seguidoDe(separacao));
+        }
+    }
+
+    private void fechaParentese() {
+        if (abertos > 0) {
+            abertos--;
+        } else if (!comandos.isEmpty()) {
+            comandos.add(comandos.removeLast().fechado());
         }
     }
 }

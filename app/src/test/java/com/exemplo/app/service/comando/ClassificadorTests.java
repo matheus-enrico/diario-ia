@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.exemplo.app.model.Classificacao;
 import com.exemplo.app.model.TextoCru;
+import com.exemplo.app.model.TextoMontado;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -180,7 +181,8 @@ class ClassificadorTests {
     }
 
     private static Classificacao classifica(String comando) {
-        return Classificador.classifica(new TextoCru(comando.replace('⏎', '\n')));
+        return Classificador.classifica(new TextoMontado.Fontes(new TextoCru(comando.replace('⏎', '\n')),
+                new TextoCru("/home/ana/loja-api"), new TextoCru("/casa")));
     }
 
     private static String tipos(String comando) {
