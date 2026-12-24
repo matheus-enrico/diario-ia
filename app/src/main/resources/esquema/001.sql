@@ -98,6 +98,7 @@ SELECT acao.sessao,
        acao.instante,
        acao.codigo,
        acao.detalhe,
+       efeito.acao,
        coalesce(CASE acao.saida_escondida WHEN 1 THEN resultado.testes ELSE resultado.situacao END, 'desconhecido') AS situacao
 FROM acao
 JOIN efeito ON efeito.acao = acao.id AND efeito.tipo = 'testou'
@@ -135,7 +136,8 @@ JOIN sessao ON sessao.id = testes.sessao
 WHERE testes.situacao = 'falha'
   AND NOT EXISTS (
       SELECT 1 FROM execucao_de_testes AS outra
-      WHERE outra.sessao = testes.sessao AND outra.instante >= testes.instante
+      -- A hora e o código já dizem que é outra. Sem comparar a ação, o SQLite faria esta busca para toda ação do dia, e não só para os testes.
+      WHERE outra.acao <> testes.acao AND outra.sessao = testes.sessao AND outra.instante >= testes.instante
         AND (outra.instante, outra.codigo) > (testes.instante, testes.codigo));
 
 CREATE TABLE mensagem (

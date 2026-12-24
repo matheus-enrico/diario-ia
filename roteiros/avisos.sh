@@ -38,10 +38,11 @@ tem "$exemplo" "loja-api: terminou com testes falhando às"
   comando 10:07 "mvn test" true "Exit code 1"
 } > "$arquivo"
 limite=$((SECONDS + 40))
-until grep -qF "$projeto: terminou" <<< "${pagina:=$(texto "/?dia=2026-12-17")}"; do
+pagina=$(texto "/?dia=2026-12-17")
+until grep -qF "$projeto: terminou" <<< "$pagina"; do
   [ $SECONDS -lt $limite ] || falha "Em 40 segundos os avisos não apareceram. A página: $pagina"
   sleep 1
-  pagina=
+  pagina=$(texto "/?dia=2026-12-17")
 done
 tem "$pagina" "$projeto: apagou /home/ana/vizinho, fora do projeto, às"
 tem "$pagina" "$projeto: leu o arquivo .env às"
